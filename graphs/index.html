@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GRAPHS — graph algorithms, step by step · termit.dev</title>
-<meta name="description" content="Graph algorithms step by step: BFS, DFS, topological sort, Kruskal, Prim and Dijkstra — animated on small graphs, in sync with C++ you can compile and run.">
+<meta name="description" content="Graph algorithms step by step: BFS, DFS, topological sort, Dijkstra, A*, Bellman–Ford, Floyd–Warshall, Kruskal, Prim, union-find, Euler paths and bridges — animated on small graphs, in sync with C++ you can compile and run.">
 <meta property="og:title" content="GRAPHS — graph algorithms, step by step · termit.dev">
-<meta property="og:description" content="BFS, DFS, topological sort, Kruskal, Prim and Dijkstra, animated step by step next to the C++ that runs them.">
+<meta property="og:description" content="Twelve graph algorithms, animated step by step next to the C++ that runs them.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050805'/%3E%3Cpath d='M8 23L16 9L24 23Z' fill='none' stroke='%231e9e5c' stroke-width='2'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%2300ff41'/%3E%3Ccircle cx='8' cy='23' r='4' fill='%2300ff41'/%3E%3Ccircle cx='24' cy='23' r='4' fill='%23ffb000'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -63,14 +63,16 @@ code, .k { color: var(--bright); }
 .tabs-bar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; }
 .tabs::-webkit-scrollbar { display: none; }
-.tab { appearance: none; background: none; border: 0; padding: 9px 18px 9px; cursor: pointer; text-align: left; color: var(--dim); white-space: nowrap; flex: none; }
+.tgroup { flex: none; display: flex; flex-direction: column; padding-top: 7px; }
+.tgroup + .tgroup { border-left: 1px solid var(--line); margin-left: 6px; padding-left: 6px; }
+.tglabel { font-size: 11px; color: var(--dim); padding: 0 12px; white-space: nowrap; }
+.tgtabs { display: flex; }
+.tab { appearance: none; background: none; border: 0; padding: 4px 12px 9px; cursor: pointer; text-align: left; color: var(--dim); white-space: nowrap; flex: none; }
 .tab b { display: block; font-size: 14px; font-weight: 700; color: var(--text); }
-.tab span { display: block; font-size: 11px; color: var(--dim); }
 .tab:hover b { color: var(--bright); }
 .tab:focus-visible { outline-offset: -3px; }
 .tab[aria-selected=true] { background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--green); }
 .tab[aria-selected=true] b { color: var(--green); }
-.tab[aria-selected=true] span { color: var(--text); }
 
 /* ---------- panel head ---------- */
 .panel { padding-bottom: 20px; }
@@ -84,12 +86,16 @@ code, .k { color: var(--bright); }
 .player { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .pl-stage, .pl-code, .snip { border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
 .pl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); min-height: 43px; }
+.pl-tools:empty { display: none; }
 .tool-src { color: var(--text); }
 .hint { color: var(--dim); }
 .tbtn { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--bright); padding: 3px 10px; cursor: pointer; font-size: 12px; }
 .tbtn:hover:not(:disabled) { border-color: var(--dim); }
 .tbtn:disabled { color: var(--faint); cursor: default; }
 .tbtn[aria-pressed=true] { border-color: var(--red); color: var(--red); }
+.seg { display: inline-flex; }
+.seg .tbtn + .tbtn { border-left: 0; }
+.seg .tbtn[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
 .pl-svgwrap { background: var(--bg); }
 .pl-svg { display: block; width: 100%; height: auto; }
 .pl-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
@@ -129,6 +135,10 @@ code, .k { color: var(--bright); }
 .arr td.cur { background: rgba(255,176,0,.14); }
 .arr td.hot { color: var(--amber); border-color: var(--amber); }
 .ds-v:has(.arr) { overflow-x: auto; }
+.arr.mat th { padding: 0 6px; }
+.arr.mat td { min-width: 2.6em; }
+.arr.mat td.kk { background: rgba(255,176,0,.08); }
+.arr.mat td.diag { color: var(--dim); }
 .pl-legend { list-style: none; margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 11.5px; color: var(--dim); }
 .pl-legend li { display: flex; align-items: center; }
 .pl-legend svg { width: 26px; height: 14px; margin-right: 6px; flex: none; overflow: visible; }
@@ -144,6 +154,13 @@ code, .k { color: var(--bright); }
 .eg.gone { stroke: #0f3a21; }
 .eg.bad { stroke: var(--red); stroke-width: 2.5; stroke-dasharray: 7 5; }
 .eg.act, .eg.path { stroke: var(--amber); stroke-width: 4; }
+.eg.back { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 5 5; }
+.eg.bridge { stroke: var(--red); stroke-width: 4.5; }
+.lk { fill: none; stroke: #2f9a5d; stroke-width: 2.2; transition: stroke .3s; }
+.lk.hot { stroke: var(--amber); stroke-width: 3; }
+.lk.path { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.lkh path, path.lkh { fill: #2f9a5d; }
+.lkh.hot path, path.lkh.hot, .lkh.path path, path.lkh.path { fill: var(--amber); }
 .ah path { fill: var(--edge); }
 .ah-tree path, .ah-fwd path { fill: var(--green); }
 .ah-gone path { fill: #0f3a21; }
@@ -164,6 +181,8 @@ code, .k { color: var(--bright); }
 .nd.bad .lb { fill: var(--red); }
 .nd.comp .dot { stroke: var(--c); fill: var(--ct); }
 .nd.comp .lb { fill: var(--c); }
+.nd.cut .dot { stroke: var(--red); stroke-width: 3.5; }
+.nd.cut .lb { fill: #ffd0d0; }
 .nd .ring { fill: none; stroke: var(--amber); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .nd.cur .ring { animation: pulse 1.3s ease-out infinite; }
 @keyframes pulse { from { opacity: .85; transform: scale(.82); } to { opacity: 0; transform: scale(1.3); } }
@@ -188,6 +207,24 @@ code, .k { color: var(--bright); }
 .wl.bad rect { stroke: var(--red); }
 .wl.bad text { fill: var(--red); }
 .wl.gone text { fill: #1a5c35; }
+.wl.neg text { fill: #ff9a9a; }
+.wl.neg.tree text { fill: var(--green); }
+/* grid cells (A*) */
+.gc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.gc text { fill: var(--dim); font-size: 10.5px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.gc.wall rect { fill: #34413a; stroke: #4c5d53; }
+.gc.open rect { fill: #241a02; stroke: var(--amber); }
+.gc.open text { fill: var(--amber); }
+.gc.closed rect { fill: #0b2615; stroke: #17603a; }
+.gc.closed text { fill: #3fae6e; }
+.gc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.gc.cur text { fill: #1a1100; }
+.gc.path rect { fill: #138a3e; stroke: var(--green); }
+.gc.path text { fill: #eafff0; font-weight: 700; }
+.gc.sg text { font-size: 15px; font-weight: 800; fill: var(--bright); }
+.gc.sg rect { stroke: var(--green); stroke-width: 2; }
+.gc.pick { cursor: pointer; }
+.gc.pick:hover rect { stroke: var(--dim); }
 
 /* ---------- code ---------- */
 .pl-code { display: flex; flex-direction: column; }
@@ -283,7 +320,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 
 <header class="top">
   <div class="top-in">
-    <a class="logo" href="./">GRAPHS<small>// six graph algorithms, step by step</small></a>
+    <a class="logo" href="./">GRAPHS<small>// graph algorithms, step by step</small></a>
     <span class="sp"></span>
     <a class="back" href="/">← termit.dev</a>
   </div>
@@ -293,19 +330,33 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 <div class="wrap">
   <section class="intro">
     <h1>Graph algorithms, step by step<span class="cur" aria-hidden="true"></span></h1>
-    <p>Six algorithms that nearly every graph interview question is built from. Each tab explains one and runs it on a small graph you can step through: the node colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on.</p>
+    <p>Twelve algorithms that nearly every graph interview question is built from, grouped by the question they answer. Each tab explains one and runs it on a small graph you can step through: the colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on. For telling hard problems from easy ones, see <a href="/np/">P vs NP</a>.</p>
   </section>
 </div>
 
 <nav class="tabs-bar" aria-label="Algorithms">
   <div class="wrap">
-    <div class="tabs" role="tablist" aria-label="Algorithms">
-      <button class="tab" role="tab" id="t-bfs" aria-controls="p-bfs" aria-selected="true"><b>bfs</b><span>fewest hops</span></button>
-      <button class="tab" role="tab" id="t-dfs" aria-controls="p-dfs" aria-selected="false" tabindex="-1"><b>dfs</b><span>go deep, backtrack</span></button>
-      <button class="tab" role="tab" id="t-topo" aria-controls="p-topo" aria-selected="false" tabindex="-1"><b>topo sort</b><span>order a DAG</span></button>
-      <button class="tab" role="tab" id="t-kruskal" aria-controls="p-kruskal" aria-selected="false" tabindex="-1"><b>kruskal</b><span>MST, edge by edge</span></button>
-      <button class="tab" role="tab" id="t-prim" aria-controls="p-prim" aria-selected="false" tabindex="-1"><b>prim</b><span>MST, grown from a node</span></button>
-      <button class="tab" role="tab" id="t-dijkstra" aria-controls="p-dijkstra" aria-selected="false" tabindex="-1"><b>dijkstra</b><span>weighted shortest paths</span></button>
+    <div class="tabs">
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">explore</span><div class="tgtabs" role="tablist" aria-label="explore">
+        <button class="tab" role="tab" id="t-bfs" aria-controls="p-bfs" aria-selected="true"><b>bfs</b></button>
+        <button class="tab" role="tab" id="t-dfs" aria-controls="p-dfs" aria-selected="false" tabindex="-1"><b>dfs</b></button>
+        <button class="tab" role="tab" id="t-topo" aria-controls="p-topo" aria-selected="false" tabindex="-1"><b>topo sort</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">shortest paths</span><div class="tgtabs" role="tablist" aria-label="shortest paths">
+        <button class="tab" role="tab" id="t-dijkstra" aria-controls="p-dijkstra" aria-selected="false" tabindex="-1"><b>dijkstra</b></button>
+        <button class="tab" role="tab" id="t-astar" aria-controls="p-astar" aria-selected="false" tabindex="-1"><b>a*</b></button>
+        <button class="tab" role="tab" id="t-bellman" aria-controls="p-bellman" aria-selected="false" tabindex="-1"><b>bellman-ford</b></button>
+        <button class="tab" role="tab" id="t-floyd" aria-controls="p-floyd" aria-selected="false" tabindex="-1"><b>floyd</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">trees &amp; sets</span><div class="tgtabs" role="tablist" aria-label="trees &amp; sets">
+        <button class="tab" role="tab" id="t-kruskal" aria-controls="p-kruskal" aria-selected="false" tabindex="-1"><b>kruskal</b></button>
+        <button class="tab" role="tab" id="t-prim" aria-controls="p-prim" aria-selected="false" tabindex="-1"><b>prim</b></button>
+        <button class="tab" role="tab" id="t-dsu" aria-controls="p-dsu" aria-selected="false" tabindex="-1"><b>union-find</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">structure</span><div class="tgtabs" role="tablist" aria-label="structure">
+        <button class="tab" role="tab" id="t-euler" aria-controls="p-euler" aria-selected="false" tabindex="-1"><b>euler path</b></button>
+        <button class="tab" role="tab" id="t-bridges" aria-controls="p-bridges" aria-selected="false" tabindex="-1"><b>bridges</b></button>
+      </div></div>
     </div>
   </div>
 </nav>
@@ -415,7 +466,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
         <p>A node joins the order only after every edge into it is removed, and an edge is removed only when its source is placed — so every edge points from an earlier node to a later one. And the queue cannot run dry too early: a DAG always has a node with in-degree 0 among the ones left (walk edges backwards from any node; without a cycle you have to stop somewhere).</p>
       </section>
       <section><h3>what the order buys you</h3>
-        <p>DP on a DAG. Process nodes in topological order and every node's predecessors are finished before it, so longest path, number of paths and earliest start times all take <b class="k">O(V + E)</b>. Longest path is NP-hard in a general graph and linear in a DAG for exactly this reason.</p>
+        <p>DP on a DAG. Process nodes in topological order and every node's predecessors are finished before it, so longest path, number of paths and earliest start times all take <b class="k">O(V + E)</b>. Longest path is <a href="/np/">NP-hard</a> in a general graph and linear in a DAG for exactly this reason.</p>
       </section>
       <section><h3>the DFS version</h3>
         <div class="snip" data-src="snip-topo-dfs" data-name="topo_dfs.cpp"></div>
@@ -459,7 +510,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
         <p>The cut property: split the nodes into any two groups, and the lightest edge crossing between them belongs to some MST. If a tree avoided it, adding it would make a cycle that crosses the split a second time, on an edge at least as heavy — swap the two and the tree gets no heavier. When Kruskal accepts <code>u–v</code>, every lighter edge has been looked at and none of them crossed from <code>u</code>'s set to the rest of the graph (it would have merged them). So <code>u–v</code> is the lightest edge across that split.</p>
       </section>
       <section><h3>union-find</h3>
-        <p>Two small tricks make <code>find</code> nearly free. Union by size hangs the smaller tree under the larger, so trees stay shallow. Path halving makes every node on the way up skip a level. Together a <code>find</code> costs O(α(<i>n</i>)) amortized, where α — the inverse Ackermann function — is at most 4 for any input that fits in a computer. Watch <code>parent[]</code> at the edge 4–6: <code>find(4)</code> re-points <code>parent[4]</code> from 3 straight to 0.</p>
+        <p>Two small tricks make <code>find</code> nearly free. Union by size hangs the smaller tree under the larger, so trees stay shallow. Path halving makes every node on the way up skip a level. Together a <code>find</code> costs O(α(<i>n</i>)) amortized, where α — the inverse Ackermann function — is at most 4 for any input that fits in a computer. Watch <code>parent[]</code> at the edge 4–6: <code>find(4)</code> re-points <code>parent[4]</code> from 3 straight to 0. The <a href="#dsu">union-find</a> tab shows the structure on its own.</p>
       </section>
       <section><h3>cost</h3>
         <p>Sorting dominates: <b class="k">O(E log E)</b>. All the union-find work together is O(E · α(V)).</p>
@@ -559,7 +610,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
     </div>
     <div>
       <section><h3>watch out</h3><ul>
-        <li>Negative weights break it: a node can be settled before a cheaper route through a negative edge shows up. Use Bellman–Ford, O(V · E), which also detects negative cycles. On a DAG, relaxing edges in <a href="#topo">topological order</a> works with any weights in O(V + E).</li>
+        <li>Negative weights break the proof: a node can be popped before a cheaper route through a negative edge shows up. Use <a href="#bellman">Bellman–Ford</a>, O(V · E), which also detects negative cycles. On a DAG, relaxing edges in <a href="#topo">topological order</a> works with any weights in O(V + E).</li>
         <li>All weights equal? Plain <a href="#bfs">BFS</a>. Only 0 and 1? 0-1 BFS with a deque. Both are O(V + E).</li>
         <li>Keep distances in <code>long long</code> and never add to ∞: <code>LLONG_MAX + w</code> overflows.</li>
         <li>Many problems hide the graph in a state: (cell, keys held), (city, stops used). Run Dijkstra on the states. With a cap on stops (LeetCode 787), a cheaper route that used more stops can be a dead end, so the state must include the stops.</li>
@@ -576,6 +627,248 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
   </div>
 </section>
 
+<!-- ======================================================= A* -->
+<section class="panel" id="p-astar" role="tabpanel" aria-labelledby="t-astar" hidden>
+  <div class="ph"><h2>A* search</h2><span class="cx"><b>O(E log V)</b> worst case · a min-heap · f = g + h</span></div>
+  <p class="lede">A* is Dijkstra with a sense of direction. Every cell gets f = g + h: g is what it cost to get there, h is a guess of what is left to the goal. The heap always expands the smallest f, so cells that seem to lead toward the goal go first. As long as h never overestimates, the first time the goal comes off the heap its g is the shortest distance. Switch to h = 0 to watch plain Dijkstra flood the grid instead, or click cells to draw walls.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li>Push the start with g = 0 and f = h(start).</li>
+        <li>Pop the entry with the smallest f — on ties, the smaller h, the cell that believes it is closer. If its g is worse than the best known for that cell, it is stale: skip it.</li>
+        <li>If it is the goal, stop: its g is the answer. Otherwise look at the neighbors. A neighbor whose cost through this cell, g + 1, beats its best known g takes that g, remembers where it came from, and goes into the heap with f = g + 1 + h.</li>
+        <li>Follow <code>from[]</code> back from the goal for the path. If the heap runs dry first, the goal is unreachable.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>Manhattan distance never overestimates on a four-direction grid — every move changes the row or the column by one — and it is consistent: one move changes h by at most 1, the cost of that move. With a consistent h, A* is exactly Dijkstra run on adjusted weights w + h(v) − h(u), which are never negative. So the Dijkstra argument carries over: once the goal is popped, nothing left in the heap can beat it.</p>
+      </section>
+      <section><h3>choosing h</h3><ul>
+        <li>Four directions, each move costs 1: Manhattan, |Δr| + |Δc|.</li>
+        <li>Eight directions, each move costs 1: Chebyshev, max(|Δr|, |Δc|).</li>
+        <li>Diagonals cost √2: octile distance. Any angle: straight-line distance.</li>
+        <li>Sliding-tile puzzles: the sum of every tile's Manhattan distance to its home.</li>
+        <li>h = 0 is always safe and gives Dijkstra. An h that overestimates — say f = g + 1.5 · h — finds a path faster, but not always the shortest.</li>
+      </ul></section>
+      <section><h3>cost</h3>
+        <p>In the worst case it is Dijkstra: <b class="k">O(E log V)</b>. In practice a good h expands far fewer cells — 30 instead of 135 on this map. Draw a cup-shaped wall around S and the gap shrinks: h points straight into the cup, and A* has to fill it before it finds the way around.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Stop when the goal is popped, not when it is first pushed. The first route to reach it is not always the shortest.</li>
+        <li>An h that overestimates breaks the guarantee. Check it against the real move costs: with diagonal moves, Manhattan overestimates.</li>
+        <li>Tie-breaking changes speed, not correctness: preferring the smaller h among equal f keeps A* from fanning out across a whole plateau of equal-f cells.</li>
+        <li>Many “fewest moves” problems carry extra state — keys collected, walls you may still break. Then a node is (cell, state); h can still look at the cell alone.</li>
+        <li>In an interview, BFS on a grid usually suffices. A* is the strong answer to the follow-up: “the grid is huge and you need one path”.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">1091</span><a href="https://leetcode.com/problems/shortest-path-in-binary-matrix/">Shortest Path in Binary Matrix</a> <span class="why">— 8 directions, Chebyshev h</span></li>
+        <li><span class="num">773</span><a href="https://leetcode.com/problems/sliding-puzzle/">Sliding Puzzle</a> <span class="why">— states are whole boards</span></li>
+        <li><span class="num">1293</span><a href="https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/">Shortest Path in a Grid with Obstacles Elimination</a> <span class="why">— state = (cell, breaks left)</span></li>
+        <li><span class="num">864</span><a href="https://leetcode.com/problems/shortest-path-to-get-all-keys/">Shortest Path to Get All Keys</a> <span class="why">— state = (cell, keys held)</span></li>
+        <li><span class="num">675</span><a href="https://leetcode.com/problems/cut-off-trees-for-golf-event/">Cut Off Trees for Golf Event</a> <span class="why">— many point-to-point searches</span></li>
+        <li><span class="num">1197</span><a href="https://leetcode.com/problems/minimum-knight-moves/">Minimum Knight Moves</a><span class="tag">premium</span> <span class="why">— A* or two-sided BFS</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= BELLMAN-FORD -->
+<section class="panel" id="p-bellman" role="tabpanel" aria-labelledby="t-bellman" hidden>
+  <div class="ph"><h2>Bellman–Ford</h2><span class="cx"><b>O(V · E)</b> time · rounds over an edge list · negative weights OK</span></div>
+  <p class="lede">Bellman–Ford handles what Dijkstra cannot: negative edge weights. There is no heap and no “settled” — it relaxes every edge, round after round. After round k, every shortest path that uses at most k edges is right, and a path that repeats no node has at most V − 1 edges. If anything still improves after that, a negative cycle is feeding it. This edge list is in the worst possible order, so you can watch the distances creep forward one edge per round.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li><code>dist[source] = 0</code>, everything else ∞.</li>
+        <li>Repeat V − 1 times: go through every edge u → v and relax it — if <code>dist[u] + w &lt; dist[v]</code>, lower <code>dist[v]</code>.</li>
+        <li>If a whole round changes nothing, stop early: nothing ever will.</li>
+        <li>Then make one extra pass. If any edge still relaxes, a negative cycle is reachable and shortest distances do not exist. Press <b class="k">add 4 → 1 (−6)</b> above to see it.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>By induction on the number of edges: after round k, <code>dist[v]</code> is at most the cost of the best path to v with at most k edges, because that path's last edge u → v is relaxed in round k, after <code>dist[u]</code> became right in round k − 1. Without negative cycles some shortest path repeats no node, so V − 1 edges are enough. With a negative cycle, going around once more always lowers something, so the extra pass notices.</p>
+      </section>
+      <section><h3>why not Dijkstra</h3>
+        <p>Dijkstra's proof assumes that once a node is the cheapest in the heap, no later route can beat it, and a negative edge breaks exactly that. A version with a visited array returns wrong distances. The lazy version on the <a href="#dijkstra">Dijkstra</a> tab re-processes a node whenever its distance drops, so it stays correct, but on bad inputs that can take exponential time.</p>
+      </section>
+      <section><h3>at most k edges</h3>
+        <div class="snip" data-src="snip-k-stops" data-name="k_stops.cpp"></div>
+        <p class="caption">Cheapest flights with at most k stops: run exactly k + 1 rounds, and relax from a copy of the previous round so one round cannot chain several flights.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>cost</h3>
+        <p>V − 1 rounds over E edges: <b class="k">O(V · E)</b> time, O(V) memory. Fine for a few thousand edges, and much slower than Dijkstra when every weight is non-negative.</p>
+      </section>
+      <section><h3>watch out</h3><ul>
+        <li>Skip edges out of ∞ — <code>if (dist[u] == INF) continue;</code> — because ∞ plus a negative weight looks like a real distance. Use <code>long long</code>.</li>
+        <li>A negative cycle that cannot be reached from the source is invisible. To find any negative cycle at all, start with every <code>dist</code> at 0, as if a virtual source pointed at every node.</li>
+        <li>Currency arbitrage is the classic disguise: weight each exchange as −log(rate), and a negative cycle is a loop of trades that makes money.</li>
+        <li>SPFA — a queue that only re-relaxes edges out of nodes whose distance just dropped — is often faster in practice, with the same worst case.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">787</span><a href="https://leetcode.com/problems/cheapest-flights-within-k-stops/">Cheapest Flights Within K Stops</a> <span class="why">— k + 1 rounds, relax from a copy</span></li>
+        <li><span class="num">743</span><a href="https://leetcode.com/problems/network-delay-time/">Network Delay Time</a> <span class="why">— works here too, slower than Dijkstra</span></li>
+        <li><span class="num">1334</span><a href="https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/">Find the City With the Smallest Number of Neighbors at a Threshold Distance</a> <span class="why">— one run per city, or Floyd</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= FLOYD-WARSHALL -->
+<section class="panel" id="p-floyd" role="tabpanel" aria-labelledby="t-floyd" hidden>
+  <div class="ph"><h2>Floyd–Warshall</h2><span class="cx"><b>O(V³)</b> time · <b>O(V²)</b> memory · every pair at once</span></div>
+  <p class="lede">Floyd–Warshall answers every “how far is i from j?” at once with three nested loops. It is dynamic programming over which nodes a path may stop at: first none, then node 0, then 0 and 1, and so on. After round k, <code>d[i][j]</code> is the best path whose stops all lie in 0 … k. The matrix under the graph is the entire state.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li><code>d[i][j]</code> = weight of the edge i → j, 0 on the diagonal, ∞ everywhere else.</li>
+        <li>For each k from 0 to V − 1 — the outermost loop — and every pair (i, j): if <code>d[i][k] + d[k][j] &lt; d[i][j]</code>, take the route through k.</li>
+        <li>After the last k, <code>d[i][j]</code> is the shortest distance from i to j. A negative <code>d[i][i]</code> means a negative cycle through i.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>A shortest path whose stops all lie in 0 … k either avoids k — then round k − 1 already found it — or passes k exactly once, splitting into i → k and k → j, both with stops below k only. Those two cases are exactly what the inner line compares. Updating in place is safe because row k and column k cannot change during round k: d[i][k] + d[k][k] = d[i][k] when d[k][k] = 0.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>V³ checks whatever the edges: 125 for these 5 nodes, 6.4 · 10⁷ for 400 — fine in C++. Past about 500 nodes with non-negative weights, run <a href="#dijkstra">Dijkstra</a> from every node instead, O(V · E log V).</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>k must be the outermost loop. Put it inside and some distances come out too large — a very common slip.</li>
+        <li>Skip ∞ entries before adding. ∞ plus a negative weight is not a path, and ∞ + ∞ overflows unless ∞ is something like <code>LLONG_MAX / 4</code>.</li>
+        <li>Negative edges are fine; check the diagonal for negative cycles.</li>
+        <li>The same loop with booleans is reachability: <code>reach[i][j] |= reach[i][k] &amp;&amp; reach[k][j]</code>. That is Course Schedule IV.</li>
+        <li>The tell in a problem statement: few nodes (a few hundred at most) and many “distance between a and b” questions.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">1334</span><a href="https://leetcode.com/problems/find-the-city-with-the-smallest-number-of-neighbors-at-a-threshold-distance/">Find the City With the Smallest Number of Neighbors at a Threshold Distance</a></li>
+        <li><span class="num">1462</span><a href="https://leetcode.com/problems/course-schedule-iv/">Course Schedule IV</a> <span class="why">— reachability for every pair</span></li>
+        <li><span class="num">399</span><a href="https://leetcode.com/problems/evaluate-division/">Evaluate Division</a> <span class="why">— multiply ratios instead of adding</span></li>
+        <li><span class="num">2976</span><a href="https://leetcode.com/problems/minimum-cost-to-convert-string-i/">Minimum Cost to Convert String I</a> <span class="why">— Floyd over 26 letters</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= UNION-FIND -->
+<section class="panel" id="p-dsu" role="tabpanel" aria-labelledby="t-dsu" hidden>
+  <div class="ph"><h2>Union-find</h2><span class="cx"><b>≈ O(1)</b> per operation · two arrays · groups that only merge</span></div>
+  <p class="lede">Union-find tracks groups that only ever merge: which computers share a network, which accounts belong to one person, whether a new edge closes a cycle. Each group is a tree of parent pointers and the root names the group. <code>find</code> climbs to the root, <code>unite</code> hangs one root under the other. Two small tricks keep the trees so flat that both cost practically nothing — watch the forest reshape itself above.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li>Start with <code>parent[v] = v</code>: every node is a root, a group of its own.</li>
+        <li><code>find(x)</code>: follow parent pointers to the root. On the way, path halving points each node at its grandparent, so later climbs are shorter.</li>
+        <li><code>unite(a, b)</code>: find both roots. The same root means one group already — as an edge, it would close a cycle. Different roots: hang the smaller tree under the larger and add up the sizes.</li>
+        <li>“Are a and b connected?” is just <code>find(a) == find(b)</code>.</li>
+      </ol></section>
+      <section><h3>why it is fast</h3>
+        <p>With union by size, a node only moves one level deeper when its tree at least doubles, so no tree gets taller than log₂ n. Path halving then flattens the paths you actually use. Together, m operations cost O(m · α(n)), where α — the inverse Ackermann function — is at most 4 for any n you will ever meet. In the demo, after <code>unite(3, 6)</code> node 3 points straight at 0, and the final query re-points 7 at 4.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>Two <code>int</code> arrays, <b class="k">O(n)</b> memory, and each operation is amortized <b class="k">O(α(n))</b> — call it constant.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>It cannot split a group. If edges get deleted, run the operations backwards so deletions become merges, or reach for another structure.</li>
+        <li>Without union by size or path compression it still passes small tests, then times out on one long chain.</li>
+        <li>Counting groups: start at n and subtract one for every <code>unite</code> that returns true.</li>
+        <li>Grids: name cell (r, c) as <code>r * cols + c</code>. When land appears one cell at a time, unite each new cell with its land neighbors.</li>
+        <li>Extra data can live at the root — a size, a minimum, a ratio to the parent. Weighted union-find solves Evaluate Division.</li>
+        <li><a href="#kruskal">Kruskal</a> is union-find plus sorting: the edge that would merge a group with itself is exactly the one that closes a cycle.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">547</span><a href="https://leetcode.com/problems/number-of-provinces/">Number of Provinces</a> <span class="why">— count the groups</span></li>
+        <li><span class="num">684</span><a href="https://leetcode.com/problems/redundant-connection/">Redundant Connection</a> <span class="why">— the first edge that closes a cycle</span></li>
+        <li><span class="num">721</span><a href="https://leetcode.com/problems/accounts-merge/">Accounts Merge</a></li>
+        <li><span class="num">990</span><a href="https://leetcode.com/problems/satisfiability-of-equality-equations/">Satisfiability of Equality Equations</a></li>
+        <li><span class="num">947</span><a href="https://leetcode.com/problems/most-stones-removed-with-same-row-or-column/">Most Stones Removed with Same Row or Column</a></li>
+        <li><span class="num">1202</span><a href="https://leetcode.com/problems/smallest-string-with-swaps/">Smallest String With Swaps</a></li>
+        <li><span class="num">305</span><a href="https://leetcode.com/problems/number-of-islands-ii/">Number of Islands II</a><span class="tag">premium</span> <span class="why">— land appears cell by cell</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= EULER -->
+<section class="panel" id="p-euler" role="tabpanel" aria-labelledby="t-euler" hidden>
+  <div class="ph"><h2>Euler path</h2><span class="cx"><b>O(V + E)</b> time · a degree check and one walk · Hierholzer</span></div>
+  <p class="lede">An Euler path uses every edge exactly once: the plane tickets in Reconstruct Itinerary, a chain of dominoes, every combination on a lock. Whether one exists is a quick degree count, and Hierholzer's algorithm finds it in linear time — walk along unused edges until you are stuck, write the stuck node down, back up, carry on. Its look-alike, a path through every <i>node</i> exactly once, is NP-complete; the <a href="/np/">P vs NP page</a> explains why the difference matters.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li>Check the degrees. Directed: every node has out = in, except possibly one start with one extra edge out and one end with one extra edge in. Undirected: zero or two nodes of odd degree.</li>
+        <li>From the start, walk: take an unused edge, cross it off, continue from where it leads.</li>
+        <li>When a node has no unused edges left, it is finished: append it to the route and return to the previous node, which tries its next unused edge.</li>
+        <li>Reverse the route. If it holds E + 1 nodes, every edge was used; if not, part of the graph was unreachable and there is no Euler path.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>With balanced degrees, a walk can only get stuck at the end node: every other node it enters still has a way out. So the first node written down really is the end. Edges still unused at that moment form loops hanging off nodes on the stack; when backtracking reaches such a node, it walks the loop before writing the node down, which drops the loop into the route at exactly the right place. In the demo, the dead end 1 is reached far too early, and the loop 2 → 4 → 5 → 2 is spliced in later.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>Every edge is crossed once: <b class="k">O(V + E)</b>, plus O(E log E) to sort the lists when the smallest route in dictionary order is wanted.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Smallest itinerary in dictionary order (LeetCode 332): take the smallest destination first — here each list is sorted descending and popped from the back.</li>
+        <li>Do not DFS and undo edges when stuck: that is backtracking and can take exponential time. Hierholzer never undoes anything.</li>
+        <li>Check degrees first. <code>route.size() == E + 1</code> alone can pass for a sequence that is not a real path.</li>
+        <li>The recursion goes E deep. For 10⁵ edges, use an explicit stack: the same loop, pushing instead of recursing.</li>
+        <li>Undirected graphs: mark an edge used by its id, since both directions are one edge.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">332</span><a href="https://leetcode.com/problems/reconstruct-itinerary/">Reconstruct Itinerary</a> <span class="why">— this exact walk, with airport codes</span></li>
+        <li><span class="num">2097</span><a href="https://leetcode.com/problems/valid-arrangement-of-pairs/">Valid Arrangement of Pairs</a> <span class="why">— find the start from the degrees</span></li>
+        <li><span class="num">753</span><a href="https://leetcode.com/problems/cracking-the-safe/">Cracking the Safe</a> <span class="why">— an Euler circuit through a de Bruijn graph</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= BRIDGES -->
+<section class="panel" id="p-bridges" role="tabpanel" aria-labelledby="t-bridges" hidden>
+  <div class="ph"><h2>Bridges and articulation points</h2><span class="cx"><b>O(V + E)</b> time · one DFS · Tarjan's low-link</span></div>
+  <p class="lede">A bridge is an edge whose removal splits the graph; an articulation point is a node whose removal does. Both answer “where is the single point of failure?” — the critical connections in a network. One DFS finds every one. Each node gets <code>disc</code>, the moment DFS first reached it, and <code>low</code>, the earliest <code>disc</code> its subtree can reach using at most one edge that is not a tree edge. The badges read disc/low.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li>DFS from every unvisited node. On entering u: <code>disc[u] = low[u] = ++timer</code>.</li>
+        <li>For each neighbor v: skip the edge you came in by — compare edge ids, not nodes, so a doubled edge still counts as a second way. If v was visited before, it is a back edge: <code>low[u] = min(low[u], disc[v])</code>.</li>
+        <li>Otherwise recurse into v, then pull its answer up: <code>low[u] = min(low[u], low[v])</code>.</li>
+        <li>If <code>low[v] &gt; disc[u]</code>, nothing under v reaches u or above except through u – v: a bridge. If <code>low[v] ≥ disc[u]</code> and u is not the root, u is an articulation point. The root is one only with two or more DFS children.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>In an undirected DFS every edge that is not a tree edge joins a node to one of its ancestors — there are no cross edges. So v's subtree can only escape upward through back edges, and <code>low[v]</code> is the highest point it reaches that way. If that point is still below u, cutting u – v strands the whole subtree; if it is no higher than u, removing u does.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>A single DFS: <b class="k">O(V + E)</b> time, O(V) memory.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Skip the parent by edge id, not by parent node. With parallel edges, the second copy is a genuine second path.</li>
+        <li>For back edges take <code>disc[v]</code>, not <code>low[v]</code>: <code>low[v]</code> may route through the very node you are testing.</li>
+        <li>The recursion goes V deep; LeetCode 1192 has 10⁵ nodes. If it crashes, raise the stack size or switch to an explicit stack.</li>
+        <li>Run the DFS from every unvisited node — the graph may come in pieces.</li>
+        <li>Directed graphs need a different tool: strongly connected components (Tarjan or Kosaraju).</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">1192</span><a href="https://leetcode.com/problems/critical-connections-in-a-network/">Critical Connections in a Network</a> <span class="why">— exactly the bridges</span></li>
+        <li><span class="num">1568</span><a href="https://leetcode.com/problems/minimum-number-of-days-to-disconnect-island/">Minimum Number of Days to Disconnect Island</a> <span class="why">— 0, 1 or 2; a cut cell means 1</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
 <section class="ref" aria-label="Reference">
   <div>
     <h2>which one when</h2>
@@ -584,13 +877,18 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
       <tr><td>Fewest edges or steps from A to B</td><td><a href="#bfs">BFS</a></td><td>O(V + E)</td></tr>
       <tr><td>Shortest path, every weight 0 or 1</td><td>0-1 BFS, deque</td><td>O(V + E)</td></tr>
       <tr><td>Shortest path, weights ≥ 0</td><td><a href="#dijkstra">Dijkstra</a></td><td>O((V + E) log V)</td></tr>
-      <tr><td>Shortest path, some weights negative</td><td>Bellman–Ford</td><td>O(V · E)</td></tr>
+      <tr><td>Shortest path to one goal, with a distance estimate</td><td><a href="#astar">A*</a></td><td>O(E log V) worst</td></tr>
+      <tr><td>Shortest path, some weights negative</td><td><a href="#bellman">Bellman–Ford</a></td><td>O(V · E)</td></tr>
+      <tr><td>Every pair of nodes, V up to a few hundred</td><td><a href="#floyd">Floyd–Warshall</a></td><td>O(V³)</td></tr>
       <tr><td>Shortest or longest path in a DAG</td><td><a href="#topo">topo order</a> + DP</td><td>O(V + E)</td></tr>
       <tr><td>Visit everything, count components, flood fill</td><td><a href="#dfs">DFS</a> or BFS</td><td>O(V + E)</td></tr>
       <tr><td>Does a directed graph have a cycle?</td><td>DFS, 3 states · or Kahn</td><td>O(V + E)</td></tr>
       <tr><td>Order tasks that depend on each other</td><td><a href="#topo">topological sort</a></td><td>O(V + E)</td></tr>
       <tr><td>Connect everything at the lowest total cost</td><td><a href="#kruskal">Kruskal</a> · <a href="#prim">Prim</a></td><td>O(E log E) · O(V²) dense</td></tr>
-      <tr><td>Are a and b connected, as edges keep arriving?</td><td>union-find</td><td>≈ O(1) per call</td></tr>
+      <tr><td>Are a and b connected, as edges keep arriving?</td><td><a href="#dsu">union-find</a></td><td>≈ O(1) per call</td></tr>
+      <tr><td>Use every edge exactly once</td><td><a href="#euler">Euler path</a></td><td>O(V + E)</td></tr>
+      <tr><td>Which single edge or node failure disconnects it?</td><td><a href="#bridges">bridges</a></td><td>O(V + E)</td></tr>
+      <tr><td>Visit every node exactly once</td><td><a href="/np/">NP-hard</a> · bitmask DP</td><td>O(2ⁿ · n²), n ≤ 20</td></tr>
       <tr><td>Two groups, no edge inside a group?</td><td>BFS 2-coloring</td><td>O(V + E)</td></tr>
     </table>
   </div>
@@ -600,7 +898,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
       <dt>graph</dt><dd>Nodes (V of them, also called vertices) joined by edges (E of them).</dd>
       <dt>directed, undirected</dt><dd>One-way arrows versus two-way connections.</dd>
       <dt>weighted</dt><dd>Every edge carries a number: a distance, a cost, a time.</dd>
-      <dt>adjacency list</dt><dd><code>adj[u]</code> lists the neighbors of <code>u</code>, with weights if there are any. All six programs use it: O(V + E) memory.</dd>
+      <dt>adjacency list</dt><dd><code>adj[u]</code> lists the neighbors of <code>u</code>, with weights if there are any. Most programs here use it: O(V + E) memory, against O(V²) for a matrix.</dd>
       <dt>in-degree</dt><dd>The number of edges pointing into a node.</dd>
       <dt>cycle</dt><dd>A path that comes back to where it started.</dd>
       <dt>DAG</dt><dd>Directed acyclic graph: directed, no cycles. Exactly the graphs that have a topological order.</dd>
@@ -763,6 +1061,274 @@ int main() {
 <script type="text/plain" id="out-topo">
 order: 3 6 0 2 5 1 7 4
 </script>
+<script type="text/plain" id="src-dijkstra">
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+// adj[u] holds {neighbor, weight} pairs
+using Graph = vector<vector<pair<int, int>>>;
+
+// Shortest distances from src; weights must be >= 0.
+vector<long long> dijkstra(int src, const Graph& adj,
+                           vector<int>& parent) {
+    int n = adj.size();
+    vector<long long> dist(n, LLONG_MAX);
+    parent.assign(n, -1);
+    using Item = pair<long long, int>;  // {distance, node}
+    priority_queue<Item, vector<Item>, greater<>> pq;  // min-heap
+    dist[src] = 0;                                      //@init
+    pq.push({0, src});                                  //@init
+    while (!pq.empty()) {
+        auto [d, u] = pq.top(); pq.pop();               //@pop
+        if (d > dist[u]) continue;  // stale entry      //@stale
+        for (auto [v, w] : adj[u]) {
+            if (dist[u] + w < dist[v]) {                //@check
+                dist[v] = dist[u] + w;  // relax        //@relax
+                parent[v] = u;                          //@relax
+                pq.push({dist[v], v});                  //@relax
+            }
+        }
+    }
+    return dist;                                        //@done
+}
+
+int main() {
+    int n = 7;
+    vector<array<int, 3>> edges = {  // {u, v, weight}
+        {0, 1, 4}, {0, 2, 1}, {1, 2, 2}, {1, 3, 5},
+        {1, 4, 9}, {2, 3, 6}, {2, 5, 10}, {3, 4, 3},
+        {3, 5, 8}, {4, 5, 11}, {4, 6, 7}, {5, 6, 12}};
+    Graph adj(n);
+    for (auto [u, v, w] : edges) {
+        adj[u].push_back({v, w});
+        adj[v].push_back({u, w});
+    }
+    vector<int> parent;
+    vector<long long> dist = dijkstra(0, adj, parent);
+    for (int v = 0; v < n; ++v) {
+        vector<int> path;
+        for (int x = v; x != -1; x = parent[x])
+            path.push_back(x);
+        reverse(path.begin(), path.end());
+        cout << v << ": dist " << dist[v] << ", path";
+        for (int x : path) cout << ' ' << x;
+        cout << '\n';
+    }
+}
+</script>
+<script type="text/plain" id="out-dijkstra">
+0: dist 0, path 0
+1: dist 3, path 0 2 1
+2: dist 1, path 0 2
+3: dist 7, path 0 2 3
+4: dist 10, path 0 2 3 4
+5: dist 11, path 0 2 5
+6: dist 17, path 0 2 3 4 6
+</script>
+<script type="text/plain" id="src-astar">
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cstdlib>
+#include <functional>
+#include <iostream>
+#include <queue>
+#include <string>
+#include <vector>
+using namespace std;
+
+using Cell = array<int, 2>;  // {row, col}
+
+// A* on a grid of '.' and '#' (wall). Moves go up, down, left
+// or right and cost 1. Returns a shortest path's cells, or {}.
+vector<Cell> astar(const vector<string>& g, Cell s, Cell t,
+                   bool useH, int& expanded) {
+    int R = g.size(), C = g[0].size();
+    // Manhattan distance: it never overestimates on this grid
+    auto h = [&](int r, int c) {
+        return useH ? abs(r - t[0]) + abs(c - t[1]) : 0;
+    };
+    // best[r][c]: cheapest known cost from s (g in f = g + h)
+    vector<vector<int>> best(R, vector<int>(C, INT_MAX));
+    vector<vector<Cell>> from(R, vector<Cell>(C, Cell{-1, -1}));
+    // min-heap of {f, h, row, col}; equal f -> smaller h first
+    using Item = array<int, 4>;
+    priority_queue<Item, vector<Item>, greater<>> open;
+    best[s[0]][s[1]] = 0;                                   //@init
+    open.push({h(s[0], s[1]), h(s[0], s[1]), s[0], s[1]});  //@init
+    expanded = 0;
+    const int dr[] = {-1, 1, 0, 0}, dc[] = {0, 0, -1, 1};
+    while (!open.empty()) {
+        auto [f, hh, r, c] = open.top(); open.pop();        //@pop
+        int gc = f - hh;                                    //@pop
+        if (gc > best[r][c]) continue;  // stale entry      //@stale
+        ++expanded;                                         //@expand
+        if (r == t[0] && c == t[1]) break;  // goal popped  //@goal
+        for (int k = 0; k < 4; ++k) {                       //@expand
+            int nr = r + dr[k], nc = c + dc[k];
+            bool inside = nr >= 0 && nr < R && nc >= 0 && nc < C;
+            if (!inside || g[nr][nc] == '#') continue;
+            if (gc + 1 >= best[nr][nc]) continue;  // no better
+            best[nr][nc] = gc + 1;                          //@expand
+            from[nr][nc] = {r, c};                          //@expand
+            open.push({gc + 1 + h(nr, nc), h(nr, nc), nr, nc}); //@expand
+        }
+    }
+    if (best[t[0]][t[1]] == INT_MAX) return {};             //@none
+    vector<Cell> path;                                      //@path
+    for (Cell x = t; x[0] != -1; x = from[x[0]][x[1]])      //@path
+        path.push_back(x);                                  //@path
+    reverse(path.begin(), path.end());                      //@path
+    return path;                                            //@path
+}
+
+int main() {
+    vector<string> g = {
+        "................",
+        "................",
+        "................",
+        ".......#........",
+        ".......#........",
+        ".......#........",
+        "................",
+        "................",
+        "................"};
+    Cell s = {4, 1}, t = {4, 14};
+    vector<Cell> shown;
+    for (bool useH : {true, false}) {
+        int expanded = 0;
+        vector<Cell> path = astar(g, s, t, useH, expanded);
+        cout << (useH ? "A*:       " : "Dijkstra: ")
+             << (int)path.size() - 1 << " moves, "
+             << expanded << " cells expanded\n";
+        if (useH) shown = path;
+    }
+    for (auto [r, c] : shown) g[r][c] = '*';
+    g[s[0]][s[1]] = 'S';
+    g[t[0]][t[1]] = 'G';
+    for (const string& row : g) cout << row << '\n';
+}
+</script>
+<script type="text/plain" id="out-astar">
+A*:       17 moves, 30 cells expanded
+Dijkstra: 17 moves, 135 cells expanded
+................
+................
+......*********.
+......*#......*.
+.S*****#......G.
+.......#........
+................
+................
+................
+</script>
+<script type="text/plain" id="src-bellman">
+#include <array>
+#include <climits>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Edges are {u, v, w}; weights may be negative. Fills dist
+// from src; returns false if a negative cycle is reachable.
+bool bellmanFord(int n, const vector<array<int, 3>>& edges,
+                 int src, vector<long long>& dist) {
+    const long long INF = LLONG_MAX;
+    dist.assign(n, INF);
+    dist[src] = 0;                                      //@init
+    for (int round = 1; round < n; ++round) {           //@round
+        bool changed = false;                           //@round
+        for (auto [u, v, w] : edges) {
+            if (dist[u] == INF) continue;  // nothing yet //@inf
+            if (dist[u] + w < dist[v]) {                //@check
+                dist[v] = dist[u] + w;                  //@relax
+                changed = true;                         //@relax
+            }
+        }
+        if (!changed) break;  // all final: stop early  //@early
+    }
+    for (auto [u, v, w] : edges)  // one extra round    //@verify
+        if (dist[u] != INF && dist[u] + w < dist[v])    //@verify
+            return false;  // still improving: a negative cycle //@neg
+    return true;                                        //@done
+}
+
+int main() {
+    int n = 6;
+    vector<array<int, 3>> edges = {  // {u, v, weight}
+        {3, 5, 4}, {4, 5, 3}, {3, 4, -2}, {1, 3, 5},
+        {2, 4, 7}, {2, 1, -3}, {0, 2, 4}, {0, 1, 6}};
+    vector<long long> dist;
+    if (bellmanFord(n, edges, 0, dist)) {
+        cout << "dist:";
+        for (long long d : dist) cout << ' ' << d;
+        cout << '\n';
+    }
+    edges.push_back({4, 1, -6});  // 1 -> 3 -> 4 -> 1 is now -3
+    bool ok = bellmanFord(n, edges, 0, dist);
+    cout << "with 4->1 (-6): "
+         << (ok ? "ok" : "negative cycle") << '\n';
+}
+</script>
+<script type="text/plain" id="out-bellman">
+dist: 0 1 4 6 4 7
+with 4->1 (-6): negative cycle
+</script>
+<script type="text/plain" id="src-floyd">
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <iomanip>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+const long long INF = LLONG_MAX / 4;  // so INF + INF fits
+
+// d[i][j] = shortest distance from i to j (INF: no path).
+vector<vector<long long>> floydWarshall(
+        int n, const vector<array<int, 3>>& edges) {
+    vector<vector<long long>> d(n, vector<long long>(n, INF));
+    for (int i = 0; i < n; ++i) d[i][i] = 0;            //@init
+    for (auto [u, v, w] : edges)                        //@init
+        d[u][v] = min(d[u][v], (long long)w);           //@init
+    for (int k = 0; k < n; ++k)  // now allow stops at k //@k
+        for (int i = 0; i < n; ++i)                     //@k
+            for (int j = 0; j < n; ++j) {               //@k
+                if (d[i][k] == INF || d[k][j] == INF) continue;
+                if (d[i][k] + d[k][j] < d[i][j])        //@relax
+                    d[i][j] = d[i][k] + d[k][j];        //@relax
+            }
+    return d;                                           //@done
+}
+
+int main() {
+    int n = 5;
+    vector<array<int, 3>> edges = {  // {u, v, weight}
+        {0, 1, 3}, {0, 3, 8}, {1, 2, 2}, {1, 4, 7},
+        {2, 0, 4}, {2, 4, 1}, {3, 4, 1}, {4, 3, 3}};
+    auto d = floydWarshall(n, edges);
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < n; ++j)
+            if (d[i][j] == INF) cout << "  -";
+            else cout << setw(3) << d[i][j];
+        cout << '\n';
+    }
+}
+</script>
+<script type="text/plain" id="out-floyd">
+  0  3  5  8  6
+  6  0  2  6  3
+  4  7  0  4  1
+  -  -  -  0  1
+  -  -  -  3  0
+</script>
 <script type="text/plain" id="src-kruskal">
 #include <algorithm>
 #include <array>
@@ -892,75 +1458,194 @@ int main() {
 3-5 (8)
 total 26
 </script>
-<script type="text/plain" id="src-dijkstra">
-#include <algorithm>
-#include <array>
-#include <climits>
-#include <functional>
+<script type="text/plain" id="src-dsu">
 #include <iostream>
-#include <queue>
+#include <numeric>
+#include <utility>
 #include <vector>
 using namespace std;
 
-// adj[u] holds {neighbor, weight} pairs
-using Graph = vector<vector<pair<int, int>>>;
-
-// Shortest distances from src; weights must be >= 0.
-vector<long long> dijkstra(int src, const Graph& adj,
-                           vector<int>& parent) {
-    int n = adj.size();
-    vector<long long> dist(n, LLONG_MAX);
-    parent.assign(n, -1);
-    using Item = pair<long long, int>;  // {distance, node}
-    priority_queue<Item, vector<Item>, greater<>> pq;  // min-heap
-    dist[src] = 0;                                      //@init
-    pq.push({0, src});                                  //@init
-    while (!pq.empty()) {
-        auto [d, u] = pq.top(); pq.pop();               //@pop
-        if (d > dist[u]) continue;  // stale entry      //@stale
-        for (auto [v, w] : adj[u]) {
-            if (dist[u] + w < dist[v]) {                //@check
-                dist[v] = dist[u] + w;  // relax        //@relax
-                parent[v] = u;                          //@relax
-                pq.push({dist[v], v});                  //@relax
-            }
-        }
+struct DSU {  // disjoint-set union, a.k.a. union-find
+    vector<int> parent, sz;
+    int groups;
+    explicit DSU(int n) : parent(n), sz(n, 1), groups(n) {
+        iota(parent.begin(), parent.end(), 0);  //@init
     }
-    return dist;                                        //@done
+    int find(int x) {  // climb to the root of x's tree
+        while (parent[x] != x)                         //@find
+            x = parent[x] = parent[parent[x]];  // halve //@find
+        return x;                                      //@find
+    }
+    bool unite(int a, int b) {  // false: already together
+        a = find(a);                                   //@finda
+        b = find(b);                                   //@findb
+        if (a == b) return false;                      //@same
+        if (sz[a] < sz[b]) swap(a, b);                 //@link
+        parent[b] = a;  // smaller tree under larger   //@link
+        sz[a] += sz[b];                                //@link
+        --groups;                                      //@link
+        return true;                                   //@link
+    }
+};
+
+int main() {
+    DSU dsu(8);
+    vector<pair<int, int>> edges = {  // they arrive one by one
+        {0, 1}, {2, 3}, {1, 3}, {4, 5},
+        {6, 7}, {5, 7}, {0, 2}, {3, 6}};
+    for (auto [a, b] : edges) {
+        bool merged = dsu.unite(a, b);                 //@call
+        cout << a << '-' << b
+             << (merged ? "  merged" : "  already connected")
+             << ", groups = " << dsu.groups << '\n';
+    }
+    bool same = dsu.find(0) == dsu.find(7);            //@query
+    cout << "0 and 7: " << (same ? "together" : "apart") << '\n';
+}
+</script>
+<script type="text/plain" id="out-dsu">
+0-1  merged, groups = 7
+2-3  merged, groups = 6
+1-3  merged, groups = 5
+4-5  merged, groups = 4
+6-7  merged, groups = 3
+5-7  merged, groups = 2
+0-2  already connected, groups = 2
+3-6  merged, groups = 1
+0 and 7: together
+</script>
+<script type="text/plain" id="src-euler">
+#include <algorithm>
+#include <iostream>
+#include <utility>
+#include <vector>
+using namespace std;
+
+// Where an Euler path has to start, or -1 if the degrees rule
+// it out. Every edge u -> v adds 1 to diff[u], -1 to diff[v].
+int eulerStart(int n, const vector<pair<int, int>>& edges) {
+    vector<int> diff(n, 0), out(n, 0);
+    for (auto [u, v] : edges) {
+        ++diff[u]; --diff[v]; ++out[u];
+    }
+    int start = -1, plus = 0, minus = 0;
+    for (int u = 0; u < n; ++u) {
+        if (diff[u] == 1) { ++plus; start = u; }
+        else if (diff[u] == -1) ++minus;
+        else if (diff[u] != 0) return -1;
+    }
+    if (plus == 1 && minus == 1) return start;  // a path
+    if (plus || minus) return -1;
+    for (int u = 0; u < n; ++u)  // all balanced: a circuit
+        if (out[u] > 0) return u;
+    return -1;
+}
+
+// Hierholzer: follow unused edges until stuck. A node joins
+// the route only once all its edges are used: reversed order.
+void walk(int u, vector<vector<int>>& adj,
+          vector<int>& route) {
+    while (!adj[u].empty()) {                          //@take
+        int v = adj[u].back();  // smallest unused edge //@take
+        adj[u].pop_back();      // every edge used once //@take
+        walk(v, adj, route);                           //@take
+    }
+    route.push_back(u);  // stuck: u is finished       //@stuck
 }
 
 int main() {
-    int n = 7;
-    vector<array<int, 3>> edges = {  // {u, v, weight}
-        {0, 1, 4}, {0, 2, 1}, {1, 2, 2}, {1, 3, 5},
-        {1, 4, 9}, {2, 3, 6}, {2, 5, 10}, {3, 4, 3},
-        {3, 5, 8}, {4, 5, 11}, {4, 6, 7}, {5, 6, 12}};
-    Graph adj(n);
-    for (auto [u, v, w] : edges) {
-        adj[u].push_back({v, w});
-        adj[v].push_back({u, w});
+    int n = 6;
+    vector<pair<int, int>> edges = {  // u -> v, like flights
+        {0, 1}, {0, 2}, {2, 3}, {3, 0},
+        {2, 4}, {4, 5}, {5, 2}};
+    int s = eulerStart(n, edges);                      //@start
+    if (s == -1) { cout << "no Euler path\n"; return 0; }
+    vector<vector<int>> adj(n);
+    for (auto [u, v] : edges) adj[u].push_back(v);
+    // sort each list descending, so back() is the smallest
+    for (auto& a : adj) sort(a.rbegin(), a.rend());
+    vector<int> route;
+    walk(s, adj, route);                               //@start
+    reverse(route.begin(), route.end());               //@done
+    // fewer than E + 1 nodes: some edge was never reached
+    if (route.size() != edges.size() + 1) {
+        cout << "no Euler path\n";
+        return 0;
     }
-    vector<int> parent;
-    vector<long long> dist = dijkstra(0, adj, parent);
-    for (int v = 0; v < n; ++v) {
-        vector<int> path;
-        for (int x = v; x != -1; x = parent[x])
-            path.push_back(x);
-        reverse(path.begin(), path.end());
-        cout << v << ": dist " << dist[v] << ", path";
-        for (int x : path) cout << ' ' << x;
-        cout << '\n';
-    }
+    cout << "path:";
+    for (int u : route) cout << ' ' << u;
+    cout << '\n';
 }
 </script>
-<script type="text/plain" id="out-dijkstra">
-0: dist 0, path 0
-1: dist 3, path 0 2 1
-2: dist 1, path 0 2
-3: dist 7, path 0 2 3
-4: dist 10, path 0 2 3 4
-5: dist 11, path 0 2 5
-6: dist 17, path 0 2 3 4 6
+<script type="text/plain" id="out-euler">
+path: 0 2 4 5 2 3 0 1
+</script>
+<script type="text/plain" id="src-bridges">
+#include <algorithm>
+#include <iostream>
+#include <utility>
+#include <vector>
+using namespace std;
+
+// Tarjan's low-link: disc[u] = when DFS first reached u,
+// low[u] = earliest disc reachable from u's subtree using
+// at most one edge that is not a tree edge.
+struct LowLink {
+    vector<vector<pair<int, int>>> adj;  // {neighbor, edge id}
+    vector<int> disc, low;
+    vector<bool> cut;  // articulation points
+    vector<pair<int, int>> bridges;
+    int timer = 0;
+
+    LowLink(int n, const vector<pair<int, int>>& edges)
+        : adj(n), disc(n, 0), low(n, 0), cut(n, false) {
+        for (int i = 0; i < (int)edges.size(); ++i) {
+            auto [u, v] = edges[i];
+            adj[u].push_back({v, i});
+            adj[v].push_back({u, i});
+        }
+        for (int u = 0; u < n; ++u)
+            if (!disc[u]) dfs(u, -1);
+    }
+
+    void dfs(int u, int inEdge) {
+        disc[u] = low[u] = ++timer;                    //@enter
+        int children = 0;                              //@enter
+        for (auto [v, id] : adj[u]) {
+            if (id == inEdge) continue;  // the way in //@skip
+            if (disc[v]) {  // already seen: back edge //@back
+                low[u] = min(low[u], disc[v]);         //@back
+                continue;
+            }
+            dfs(v, id);                                //@call
+            ++children;                                //@lowup
+            low[u] = min(low[u], low[v]);              //@lowup
+            if (low[v] > disc[u])  // no way around    //@bridge
+                bridges.push_back({u, v});             //@bridge
+            if (inEdge != -1 && low[v] >= disc[u])     //@cut
+                cut[u] = true;  // u separates v's side //@cut
+        }
+        if (inEdge == -1 && children > 1) cut[u] = true; //@root
+    }
+};
+
+int main() {
+    int n = 9;
+    vector<pair<int, int>> edges = {
+        {0, 1}, {0, 2}, {1, 2}, {2, 3}, {3, 4},
+        {3, 6}, {4, 5}, {5, 6}, {5, 7}, {7, 8}};
+    LowLink g(n, edges);
+    cout << "bridges:";
+    for (auto [u, v] : g.bridges) cout << ' ' << u << '-' << v;
+    cout << "\narticulation points:";
+    for (int u = 0; u < n; ++u)
+        if (g.cut[u]) cout << ' ' << u;
+    cout << '\n';
+}
+</script>
+<script type="text/plain" id="out-bridges">
+bridges: 7-8 5-7 2-3
+articulation points: 2 3 5 7
 </script>
 <script type="text/plain" id="snip-dfs-iter">
 // Same visit order, no recursion. Each stack entry remembers
@@ -1040,6 +1725,122 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     return total;
 }
 </script>
+<script type="text/plain" id="snip-k-stops">
+// LeetCode 787: cheapest price with at most k stops, so at
+// most k + 1 flights. Relaxing from a copy means one round adds
+// one flight at most: round r knows all routes of r + 1 flights.
+int findCheapestPrice(int n,
+                      const vector<vector<int>>& flights,
+                      int src, int dst, int k) {
+    const int INF = INT_MAX;
+    vector<int> dist(n, INF);
+    dist[src] = 0;
+    for (int round = 0; round <= k; ++round) {
+        vector<int> next = dist;  // no chaining inside a round
+        for (const auto& f : flights) {
+            int u = f[0], v = f[1], w = f[2];
+            if (dist[u] != INF && dist[u] + w < next[v])
+                next[v] = dist[u] + w;
+        }
+        dist = next;
+    }
+    return dist[dst] == INF ? -1 : dist[dst];
+}
+</script>
+<script>
+/* Shared by both pages: the C++ listing renderer (syntax colors, line numbers,
+   //@ step markers stripped), copy and download buttons, and an SVG helper. */
+(function (root) {
+  'use strict';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // "//@name" at the end of a line marks it for step highlighting; the marker is not shown
+  function parseCode(raw) {
+    const lines = raw.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
+    const marks = {};
+    const clean = lines.map((l, i) => {
+      const m = l.match(/\s*\/\/@([\w,]+)\s*$/);
+      if (!m) return l.replace(/\s+$/, '');
+      m[1].split(',').forEach((k) => { (marks[k] = marks[k] || []).push(i); });
+      return l.slice(0, m.index).replace(/\s+$/, '');
+    });
+    return { lines: clean, marks, text: clean.join('\n') + '\n' };
+  }
+
+  const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline nullptr'.split(' '));
+  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack set map bitset Graph DSU Cell Item LowLink TreeNode'.split(' '));
+  function hl(line) {
+    if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
+    const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
+    let out = '', m;
+    while ((m = re.exec(line))) {
+      const t = m[0];
+      let c = '';
+      if (t.startsWith('//')) c = 't-cm';
+      else if (t[0] === '"' || t[0] === "'") c = 't-st';
+      else if (/^\d/.test(t)) c = 't-nu';
+      else if (/^[A-Za-z_]/.test(t)) {
+        if (KW.has(t)) c = 't-kw';
+        else if (TY.has(t)) c = 't-ty';
+        else if (/^[A-Z][A-Z0-9_]+$/.test(t)) c = 't-nu';
+        else if (/^\s*\(/.test(line.slice(re.lastIndex))) c = 't-fn';
+      }
+      out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
+    }
+    return out;
+  }
+  const linesHTML = (lines) => lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span><span class="tx">${hl(l) || ' '}</span></div>`).join('');
+
+  function copyText(text, btn) {
+    const done = () => { const o = btn.textContent; btn.textContent = 'copied'; setTimeout(() => { btn.textContent = o; }, 1400); };
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ }
+      ta.remove(); done();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function download(text, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function mk(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // <div class="snip" data-src="id" data-name="file.cpp" [data-out="id"]>: a listing
+  // with a copy button; with data-out it is a whole program, so it also gets a
+  // download button and the command + real output underneath
+  function buildSnippets() {
+    document.querySelectorAll('.snip[data-src]').forEach((box) => {
+      const code = parseCode(document.getElementById(box.dataset.src).textContent);
+      const name = box.dataset.name, outEl = box.dataset.out ? document.getElementById(box.dataset.out) : null;
+      const dl = outEl ? '<button class="cbtn" type="button" data-a="dl">download</button>' : '';
+      const run = outEl ? `<div class="code-run"><div class="cmd"><b>$</b> g++ -std=c++17 ${esc(name)} &amp;&amp; ./a.out</div><pre class="out">${esc(outEl.textContent.trim())}</pre></div>` : '';
+      box.innerHTML = `<div class="code-bar"><span class="fname">${esc(name)}</span><span class="sp"></span><button class="cbtn" type="button" data-a="copy">copy</button>${dl}</div><div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${esc(name)}">${linesHTML(code.lines)}</div>${run}`;
+      box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-a]');
+        if (!b) return;
+        if (b.dataset.a === 'copy') copyText(code.text, b);
+        else if (b.dataset.a === 'dl') download(code.text, name);
+      });
+    });
+  }
+
+  root.TT = { SVGNS, esc, parseCode, hl, linesHTML, copyText, download, mk, buildSnippets };
+})(window);
+</script>
 <script>
 /* Step generators for the six algorithms. No DOM here: each generator runs the
    algorithm exactly like the C++ on the page (same adjacency order, same heap
@@ -1116,6 +1917,9 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       badge: Array(n).fill(null), hot: Array(n).fill(false),
       ncol: Array(n).fill(null), ecol: Array(m).fill(null),
       flow: null, mark: null, layout: 'graph', order: null,
+      // optional, per algorithm: links (moving arrows), pos (custom layout),
+      // elabel (edge labels), cells / ctext (grid)
+      links: null, pos: null, elabel: null, cells: null, ctext: null,
     };
     const steps = [];
     function snap(line, text, panel, opt) {
@@ -1124,6 +1928,11 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         node: v.node.slice(), edge: v.edge.slice(), badge: v.badge.slice(),
         hot: v.hot.slice(), ncol: v.ncol.slice(), ecol: v.ecol.slice(),
         flow: v.flow, layout: v.layout, order: v.order, fast: !!(opt && opt.fast),
+        links: v.links ? v.links.map((l) => l.slice()) : null,
+        pos: v.pos ? v.pos.map((p) => p.slice()) : null,
+        elabel: v.elabel ? v.elabel.slice() : null,
+        cells: v.cells ? v.cells.slice() : null,
+        ctext: v.ctext ? v.ctext.slice() : null,
       });
       v.hot.fill(false);
       v.flow = null;
@@ -1484,18 +2293,549 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     return { steps: R.steps, result: { dist, parent } };
   }
 
-  const ALGO = { bfs, dfs, topo, kruskal, prim, dijkstra, Heap };
+  const minus = (x) => String(x).replace('-', '−');
+  const fmtD = (d) => (d === Infinity ? '∞' : minus(d));
+
+  // ------------------------------------------------------------------- A*
+  // g = { R, C, rows: ['....#..', ...], s: [r, c], t: [r, c] }
+  function astarRun(g, zero, R) {
+    const { C, rows, s, t } = g, RR = g.R;
+    const H = (r, c) => (zero ? 0 : Math.abs(r - t[0]) + Math.abs(c - t[1]));
+    const id = (r, c) => r * C + c;
+    const best = Array(RR * C).fill(Infinity), from = Array(RR * C).fill(-1);
+    const heap = new Heap((x, y) => x.f - y.f || x.h - y.h || x.r - y.r || x.c - y.c);
+    const V = R ? R.v : null;
+    let expanded = 0;
+    const at = (r, c) => `(${r},${c})`;
+    const name = (r, c) => (r === s[0] && c === s[1] ? 'S' : r === t[0] && c === t[1] ? 'G' : at(r, c));
+    if (V) {
+      V.cells = rows.join('').split('').map((ch) => (ch === '#' ? 'wall' : 'free'));
+      V.ctext = Array(RR * C).fill('');
+    }
+    const panel = () => {
+      const top = heap.sorted();
+      const shown = top.slice(0, 7).map((x) => ({
+        t: `<i>f=${x.f}</i>&nbsp;${name(x.r, x.c)}`,
+        c: x.f - x.h > best[id(x.r, x.c)] ? 'stale' : '',
+      }));
+      const more = top.length > 7 ? `<span class="ds-note">+${top.length - 7} more</span>` : '';
+      return row('open heap', chips(shown) + more)
+        + row('expanded', `${expanded} cell${expanded === 1 ? '' : 's'}`)
+        + row('heuristic', zero ? 'h = 0 — plain Dijkstra' : 'h = |r − r<sub>G</sub>| + |c − c<sub>G</sub>| (Manhattan)');
+    };
+    const h0 = H(s[0], s[1]);
+    best[id(s[0], s[1])] = 0;
+    heap.push({ f: h0, h: h0, r: s[0], c: s[1] });
+    if (V) {
+      V.cells[id(s[0], s[1])] = 'open'; V.ctext[id(s[0], s[1])] = String(h0);
+      R.snap('init', zero
+        ? 'Start at S with g = 0. With h = 0, f is just the distance so far: this is plain Dijkstra on a grid.'
+        : `Start at S: g = 0 steps so far, h = ${h0} (Manhattan distance to G, which ignores walls), so f = g + h = ${h0}. Push it.`, panel());
+    }
+    let found = false;
+    while (heap.size) {
+      const { f, h, r, c } = heap.pop();
+      const gc = f - h, k = id(r, c);
+      if (gc > best[k]) {
+        if (V) R.snap(['pop', 'stale'], `Pop ${name(r, c)} with f = ${f}: stale — that cell was reached more cheaply after this entry went in. Skip it.`, panel(), { fast: true });
+        continue;
+      }
+      expanded++;
+      if (r === t[0] && c === t[1]) {
+        found = true;
+        if (V) {
+          V.cells[k] = 'cur';
+          R.snap(['pop', 'goal'], `Pop G with f = ${f}. With h never overestimating, nothing left in the heap can lead to a shorter path: g = ${gc} is the answer.`, panel());
+        }
+        break;
+      }
+      const pushed = [];
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= RR || nc < 0 || nc >= C) continue;
+        if (rows[nr][nc] === '#') continue;
+        const nk = id(nr, nc);
+        if (gc + 1 >= best[nk]) continue;
+        best[nk] = gc + 1; from[nk] = k;
+        const hh = H(nr, nc);
+        heap.push({ f: gc + 1 + hh, h: hh, r: nr, c: nc });
+        pushed.push([nr, nc, gc + 1 + hh]);
+        if (V) { V.cells[nk] = 'open'; V.ctext[nk] = String(gc + 1 + hh); }
+      }
+      if (V) {
+        V.cells[k] = 'cur';
+        const hc = f - gc;
+        R.snap(['pop', 'expand'], `Expand ${name(r, c)}: g = ${gc}, h = ${hc}, f = ${f} — the smallest f in the heap${zero ? '' : ', ties going to the smaller h'}. ${pushed.length
+          ? `Push ${pushed.map(([a, b, ff]) => `${name(a, b)} (f=${ff})`).join(', ')}.`
+          : 'No neighbor gets cheaper, so nothing is pushed.'}`, panel(), { fast: !pushed.length });
+        V.cells[k] = 'closed';
+      }
+    }
+    const path = [];
+    if (best[id(t[0], t[1])] !== Infinity) {
+      for (let x = id(t[0], t[1]); x !== -1; x = from[x]) path.push([Math.floor(x / C), x % C]);
+      path.reverse();
+    }
+    return { found, path, expanded };
+  }
+  function astar(g, opt) {
+    const zero = !!(opt && opt.zero);
+    const R = recorder(0, 0), V = R.v;
+    const res = astarRun(g, zero, R);
+    const other = astarRun(g, !zero, null);
+    if (!res.path.length) {
+      R.snap('none', 'The heap ran dry before G was popped: G is walled off, so there is no path. The function returns {}.', R.steps[R.steps.length - 1].panel);
+    } else {
+      const C = g.C;
+      res.path.forEach(([r, c]) => { V.cells[r * C + c] = 'path'; });
+      const cmp = zero
+        ? `A* with the Manhattan heuristic expands only ${other.expanded} for the same path.`
+        : `Plain Dijkstra (h = 0) expands ${other.expanded} cells for a path of the same length.`;
+      R.snap('path', `Follow from[] back from G to S: ${res.path.length - 1} moves. This run expanded ${res.expanded} cells. ${cmp}`, R.steps[R.steps.length - 1].panel);
+    }
+    return { steps: R.steps, result: { path: res.path, expanded: res.expanded, other: other.expanded } };
+  }
+
+  // --------------------------------------------------------- Bellman–Ford
+  function bellman(g, s) {
+    const { n, edges } = g, m = edges.length;
+    const R = recorder(n, m), V = R.v;
+    const dist = Array(n).fill(Infinity), predEdge = Array(n).fill(-1);
+    let round = 0, curE = -1, hot = new Set();
+    const lastOk = new Set();
+    function refresh(final) {
+      V.edge.fill('idle');
+      for (let v = 0; v < n; v++) if (predEdge[v] >= 0) V.edge[predEdge[v]] = final ? 'tree' : 'cand';
+    }
+    const panel = () => {
+      const ch = edges.map(([u, v, w], k) => ({
+        t: `${u}→${v}&nbsp;<i>${minus(w)}</i>`,
+        c: k === curE ? 'e-cur' : lastOk.has(k) ? 'e-ok' : '',
+      }));
+      const h = row('round', round ? `${round} of at most ${n - 1}` : '—')
+        + row('edges, in list order', chips(ch))
+        + row('dist[]', arr(dist.map(fmtD), hot));
+      hot = new Set();
+      return h;
+    };
+    for (let i = 0; i < n; i++) V.badge[i] = 'd=∞';
+    dist[s] = 0; V.badge[s] = 'd=0'; V.node[s] = 'wait'; V.hot[s] = true; hot.add(s);
+    R.snap('init', `dist[${s}] = 0, everything else ∞. Unlike Dijkstra there is no heap: each round simply walks the whole edge list and relaxes every edge.`, panel());
+    let changed = true;
+    for (round = 1; round < n; round++) {
+      changed = false; lastOk.clear(); curE = -1;
+      R.snap('round', `Round ${round}: go through all ${m} edges in list order. After round k, every shortest path that uses at most k edges is already right.`, panel());
+      for (let k = 0; k < m; k++) {
+        const [u, v, w] = edges[k];
+        curE = k; V.flow = [u, v, k];
+        if (dist[u] === Infinity) {
+          R.snap('inf', `${u} → ${v}: dist[${u}] is still ∞, so there is nothing to pass on.`, panel(), { fast: true });
+          continue;
+        }
+        const nd = dist[u] + w;
+        if (nd < dist[v]) {
+          const old = dist[v];
+          dist[v] = nd; predEdge[v] = k; changed = true; lastOk.add(k);
+          V.badge[v] = 'd=' + fmtD(nd); V.hot[v] = true; hot.add(v); V.node[v] = 'wait';
+          refresh(false);
+          V.flow = [u, v, k];
+          R.snap(['check', 'relax'], `${u} → ${v} (${minus(w)}): ${fmtD(dist[u])} + ${minus(w)} = ${fmtD(nd)} < ${fmtD(old)}, so dist[${v}] = ${fmtD(nd)}.`, panel());
+        } else {
+          R.snap('check', `${u} → ${v} (${minus(w)}): ${fmtD(dist[u])} + ${minus(w)} = ${fmtD(nd)} ≥ dist[${v}] = ${fmtD(dist[v])}. No change.`, panel(), { fast: true });
+        }
+      }
+      curE = -1;
+      if (!changed) {
+        R.snap('early', `Nothing changed in round ${round}, so nothing ever will: every distance is final. Stop early.`, panel());
+        break;
+      }
+    }
+    if (round === n) round = n - 1;
+    // the extra pass: does any edge still improve?
+    let bad = -1;
+    for (let k = 0; k < m; k++) {
+      const [u, v, w] = edges[k];
+      if (dist[u] !== Infinity && dist[u] + w < dist[v]) { bad = k; break; }
+    }
+    if (bad < 0) {
+      refresh(true);
+      V.node = dist.map((d) => (d === Infinity ? 'idle' : 'done'));
+      R.snap(['verify', 'done'], `One extra pass over the edges: nothing improves, so no negative cycle can be reached and the function returns true. Green edges are each node's last improving edge — the shortest-path tree.`, panel());
+      return { steps: R.steps, result: { dist, neg: false } };
+    }
+    // find the cycle the textbook way: n full rounds from scratch, then walk back
+    const d2 = Array(n).fill(Infinity), p2 = Array(n).fill(-1), pe2 = Array(n).fill(-1);
+    d2[s] = 0;
+    let x = -1;
+    for (let i = 0; i < n; i++) {
+      x = -1;
+      for (let k = 0; k < m; k++) {
+        const [u, v, w] = edges[k];
+        if (d2[u] !== Infinity && d2[u] + w < d2[v]) { d2[v] = d2[u] + w; p2[v] = u; pe2[v] = k; x = v; }
+      }
+    }
+    const cyc = [], cycE = [];
+    if (x >= 0) {
+      for (let i = 0; i < n && p2[x] >= 0; i++) x = p2[x];
+      let y = x;
+      do { cyc.push(y); cycE.push(pe2[y]); y = p2[y]; } while (y !== x && y >= 0 && cyc.length <= n);
+      cyc.reverse(); cycE.reverse();
+    }
+    const [bu, bv, bw] = edges[bad];
+    V.flow = [bu, bv, bad]; curE = bad;
+    cyc.forEach((u) => { V.node[u] = 'bad'; });
+    cycE.forEach((k) => { if (k >= 0) V.edge[k] = 'bad'; });
+    const sum = cycE.reduce((a, k) => a + (k >= 0 ? edges[k][2] : 0), 0);
+    const loop = cyc.length ? `${cyc.concat(cyc[0]).join(' → ')} sums to ${minus(sum)}` : 'a cycle with a negative sum';
+    R.snap(['verify', 'neg'], `One extra pass: ${bu} → ${bv} still improves (${fmtD(dist[bu])} + ${minus(bw)} < ${fmtD(dist[bv])}). After n − 1 rounds that only happens if a negative cycle feeds it: ${loop}, so going around again always gets cheaper. The function returns false.`, panel());
+    return { steps: R.steps, result: { dist, neg: true } };
+  }
+
+  // ------------------------------------------------------- Floyd–Warshall
+  function floyd(g) {
+    const { n, edges } = g, m = edges.length;
+    const R = recorder(n, m), V = R.v;
+    const d = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 0 : Infinity)));
+    edges.forEach(([u, v, w]) => { d[u][v] = Math.min(d[u][v], w); });
+    let K = -1, hotCell = null, checks = 0, improved = 0;
+    const panel = () => {
+      let h = '<table class="arr mat"><tr><th></th>';
+      for (let j = 0; j < n; j++) h += `<th>${j}</th>`;
+      h += '</tr>';
+      for (let i = 0; i < n; i++) {
+        h += `<tr><th>${i}</th>`;
+        for (let j = 0; j < n; j++) {
+          const cls = [];
+          if (i === K || j === K) cls.push('kk');
+          if (hotCell && hotCell[0] === i && hotCell[1] === j) cls.push('hot');
+          if (i === j) cls.push('diag');
+          h += `<td class="${cls.join(' ')}">${fmtD(d[i][j])}</td>`;
+        }
+        h += '</tr>';
+      }
+      h += '</table>';
+      return row('d[i][j]', h) + row('stops allowed', K < 0 ? 'none yet — direct edges only' : `0 … ${K}`);
+    };
+    V.links = [];
+    R.snap('init', 'Start from the edges alone: d[i][j] is the weight of i → j, 0 on the diagonal, ∞ where there is no edge.', panel());
+    for (let k = 0; k < n; k++) {
+      K = k; hotCell = null; V.links = [];
+      V.node = V.node.map(() => 'idle'); V.node[k] = 'cur';
+      R.snap('k', `Now allow ${N(k)} as a stop. For every pair (i, j): is i → … → ${k} → … → j shorter than d[i][j]? Row ${k} and column ${k} (highlighted) cannot change in this round.`, panel());
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          checks++;
+          if (d[i][k] === Infinity || d[k][j] === Infinity) continue;
+          if (d[i][k] + d[k][j] < d[i][j]) {
+            const old = d[i][j];
+            d[i][j] = d[i][k] + d[k][j]; improved++;
+            hotCell = [i, j];
+            V.node = V.node.map(() => 'idle'); V.node[k] = 'cur'; V.node[i] = 'wait'; V.node[j] = 'wait';
+            V.links = [[i, k, 'path'], [k, j, 'path']];
+            R.snap('relax', `d[${i}][${k}] + d[${k}][${j}] = ${fmtD(d[i][k])} + ${fmtD(d[k][j])} = ${fmtD(d[i][j])} < ${fmtD(old)}: going from ${i} to ${j} through ${k} is shorter. d[${i}][${j}] = ${fmtD(d[i][j])}.`, panel());
+          }
+        }
+      }
+    }
+    K = -1; hotCell = null; V.links = [];
+    V.node = V.node.map(() => 'done');
+    R.snap('done', `Every node is now allowed as a stop, so d holds every shortest distance: ${improved} entries improved over ${checks} checks — always n³ = ${n * n * n} for ${n} nodes, whatever the edges.`, panel());
+    return { steps: R.steps, result: { d } };
+  }
+
+  // ------------------------------------------------------------ union-find
+  function forestLayout(parent) {
+    const n = parent.length, kids = Array.from({ length: n }, () => []), roots = [];
+    for (let v = 0; v < n; v++) (parent[v] === v ? roots : kids[parent[v]]).push(v);
+    const minId = (r) => { let mn = r; const st = [r]; while (st.length) { const x = st.pop(); mn = Math.min(mn, x); st.push(...kids[x]); } return mn; };
+    roots.sort((a, b) => minId(a) - minId(b));
+    kids.forEach((k) => k.sort((a, b) => minId(a) - minId(b)));
+    const leaves = (v) => (kids[v].length ? kids[v].reduce((acc, c) => acc + leaves(c), 0) : 1);
+    const total = roots.reduce((acc, r) => acc + leaves(r), 0);
+    const slot = 560 / total, pos = Array(n);
+    let next = 0;
+    function place(v, depth) {
+      const y = 84 + depth * 76;
+      if (!kids[v].length) { pos[v] = [40 + slot * (next + 0.5), y]; next++; return pos[v][0]; }
+      const xs = kids[v].map((c) => place(c, depth + 1));
+      pos[v] = [(xs[0] + xs[xs.length - 1]) / 2, y];
+      return pos[v][0];
+    }
+    roots.forEach((r) => place(r, 0));
+    return pos;
+  }
+  // g = { n, ops: [['union', a, b], ..., ['same', a, b]] }
+  function dsu(g) {
+    const { n, ops } = g;
+    const R = recorder(n, 0), V = R.v;
+    const parent = Array.from({ length: n }, (_, i) => i), sz = Array(n).fill(1);
+    let groups = n, cur = -1, hot = new Set();
+    const status = ops.map(() => '');
+    const results = [];
+    function view(pathNodes, hotLinks) {
+      V.links = [];
+      for (let v = 0; v < n; v++) {
+        if (parent[v] === v) continue;
+        const cls = hotLinks && hotLinks.has(v) ? 'hot' : pathNodes && pathNodes.has(v) ? 'path' : 'idle';
+        V.links.push([v, parent[v], cls]);
+      }
+      V.pos = forestLayout(parent);
+      V.layout = 'custom';
+      for (let v = 0; v < n; v++) {
+        V.node[v] = parent[v] === v ? 'done' : 'idle';
+        V.badge[v] = parent[v] === v && sz[v] > 1 ? 'size ' + sz[v] : null;
+      }
+      if (pathNodes) pathNodes.forEach((v) => { V.node[v] = parent[v] === v ? 'cur' : 'wait'; });
+    }
+    const panel = () => {
+      const ch = ops.map(([op, a, b], i) => ({
+        t: op === 'union' ? `unite ${a} ${b}` : `same? ${a} ${b}`,
+        c: i === cur ? 'e-cur' : status[i] === 'ok' ? 'e-ok' : status[i] === 'no' ? 'e-no' : '',
+      }));
+      const h = row('operations', chips(ch))
+        + row('parent[]', arr(parent.map(String), hot, parent.map((p, i) => (p === i ? 'root' : ''))))
+        + row('groups', String(groups));
+      hot = new Set();
+      return h;
+    };
+    function find(x) {
+      const path = new Set([x]), changed = [];
+      while (parent[x] !== x) {
+        const gp = parent[parent[x]];
+        if (parent[x] !== gp) changed.push(x);
+        parent[x] = gp; x = gp; path.add(x);
+      }
+      return { root: x, path, changed };
+    }
+    function findStep(x, lines, label) {
+      const before = [];
+      for (let y = x; ; y = parent[y]) { before.push(y); if (parent[y] === y) break; }
+      const r = find(x);
+      r.changed.forEach((c) => hot.add(c));
+      view(new Set(before), new Set(r.changed));
+      const climb = before.length === 1 ? `${N(x)} is a root already` : `climb ${before.join(' → ')}`;
+      const halv = r.changed.length
+        ? ` Path halving re-pointed ${r.changed.map((c) => `parent[${c}] → ${parent[c]}`).join(', ')}, so the next climb is shorter.`
+        : '';
+      R.snap(lines, `${label}find(${x}): ${climb}. The root is ${r.root}.${halv}`, panel());
+      return r.root;
+    }
+    view(null, null);
+    R.snap('init', `${n} nodes, each its own set: parent[v] = v, so every node is a root. ${n} groups.`, panel());
+    ops.forEach(([op, a, b], i) => {
+      cur = i;
+      if (op === 'union') {
+        const ra = findStep(a, ['call', 'finda', 'find'], `unite(${a}, ${b}) — `);
+        const rb = findStep(b, ['findb', 'find'], '');
+        if (ra === rb) {
+          status[i] = 'no'; results.push(false);
+          view(null, null);
+          R.snap('same', `Both roots are ${ra}: ${a} and ${b} are already in one set (an edge between them would close a cycle). unite returns false.`, panel());
+          return;
+        }
+        let root = ra, child = rb;
+        if (sz[root] < sz[child]) [root, child] = [child, root];
+        const equal = sz[ra] === sz[rb];
+        const sizes = `sizes ${sz[ra]} and ${sz[rb]}`;
+        parent[child] = root; sz[root] += sz[child]; groups--;
+        status[i] = 'ok'; results.push(true); hot.add(child);
+        view(null, new Set([child]));
+        R.snap('link', `Different roots (${sizes}): hang ${child} under ${root}${equal ? ' — with equal sizes either way works' : ', the smaller tree under the larger'}. parent[${child}] = ${root}, ${groups} group${groups === 1 ? '' : 's'} left.`, panel());
+      } else {
+        const ra = findStep(a, ['query', 'find'], 'Query: ');
+        const rb = findStep(b, ['query', 'find'], '');
+        const same = ra === rb;
+        status[i] = same ? 'ok' : 'no'; results.push(same);
+        view(null, null);
+        R.snap('query', `find(${a}) = ${ra} and find(${b}) = ${rb}: ${same ? 'same root, so they are connected' : 'different roots, so they are not connected'}.`, panel());
+      }
+    });
+    cur = -1;
+    return { steps: R.steps, result: { parent, results, groups } };
+  }
+
+  // ------------------------------------------------- Euler path (Hierholzer)
+  function eulerStart(n, edges) {
+    const diff = Array(n).fill(0), out = Array(n).fill(0);
+    edges.forEach(([u, v]) => { diff[u]++; diff[v]--; out[u]++; });
+    let start = -1, plus = 0, mins = 0;
+    for (let u = 0; u < n; u++) {
+      if (diff[u] === 1) { plus++; start = u; } else if (diff[u] === -1) mins++; else if (diff[u] !== 0) return -1;
+    }
+    if (plus === 1 && mins === 1) return start;
+    if (plus || mins) return -1;
+    for (let u = 0; u < n; u++) if (out[u] > 0) return u;
+    return -1;
+  }
+  function euler(g) {
+    const { n, edges } = g, m = edges.length;
+    const R = recorder(n, m), V = R.v;
+    const s = eulerStart(n, edges);
+    const left = Array.from({ length: n }, () => []);
+    edges.forEach(([u, v], i) => left[u].push(i));
+    // like the C++: sort targets descending, take from the back = smallest first
+    left.forEach((a) => a.sort((x, y) => edges[y][1] - edges[x][1] || y - x));
+    const route = [], stack = [];
+    let finished = false;
+    const panel = () => row('call stack', stack.length
+      ? stack.map((x, i) => `<span class="chip${i === stack.length - 1 ? ' top' : ''}">walk(${x})</span>`).join('<span class="sep">›</span>')
+      : '<span class="none">empty</span>')
+      + row('unused edges', left.map((a, u) => (a.length ? `<span class="chip">${u} → ${a.slice().reverse().map((e) => edges[e][1]).join(' ')}</span>` : '')).join('') || '<span class="none">none left</span>')
+      + (finished ? row('path', chips(route)) : row('route so far', chips(route, '—') + (route.length ? '<span class="ds-note">reversed at the end</span>' : '')));
+    if (s < 0) {
+      const diff = Array(n).fill(0);
+      edges.forEach(([u, v]) => { diff[u]++; diff[v]--; });
+      const odd = diff.map((d, u) => [u, d]).filter(([, d]) => d !== 0).map(([u, d]) => `${u} (${d > 0 ? '+' : '−'}${Math.abs(d)})`);
+      R.snap('start', `Check the degrees first: an Euler path needs every node balanced (out = in), except at most one start with one extra out-edge and one end with one extra in-edge. Unbalanced here: ${odd.join(', ') || 'none'}. No Euler path exists.`, panel());
+      return { steps: R.steps, result: { route: null } };
+    }
+    function walk(u) {
+      stack.push(u);
+      for (let i = 0; i < n; i++) V.node[i] = V.node[i] === 'cur' ? 'wait' : V.node[i];
+      V.node[u] = 'cur';
+      while (left[u].length) {
+        const e = left[u].pop(), v = edges[e][1];
+        V.edge[e] = 'gone'; V.flow = [u, v, e];
+        R.snap('take', `At ${N(u)}: take the smallest unused edge ${u} → ${v}, cross it off, and keep walking from ${v}.`, panel());
+        V.node[u] = 'wait';
+        walk(v);
+        V.node[u] = 'cur';
+      }
+      route.push(u);
+      stack.pop();
+      V.node[u] = left[u].length ? 'idle' : 'done';
+      const back = stack.length ? stack[stack.length - 1] : -1;
+      if (back >= 0) V.node[back] = 'cur';
+      let tail = '';
+      if (back >= 0 && left[back].length) tail = ` Back in walk(${back}), which still has an unused edge: the loop it walks next gets spliced in right here.`;
+      else if (back >= 0) tail = ` Back to walk(${back}).`;
+      R.snap('stuck', `${N(u)} has no unused edges left, so it is finished: append ${u} to the route.${tail}`, panel());
+    }
+    R.snap('start', `Degrees check out: ${N(s)} has one more edge out than in, so the path starts there. Walk from ${s} along unused edges, smallest first.`, panel());
+    walk(s);
+    route.reverse();
+    finished = true;
+    if (route.length !== m + 1) {
+      R.snap('done', `Only ${route.length - 1} of ${m} edges could be walked from ${s}: the rest are unreachable, so there is no Euler path.`, panel());
+      return { steps: R.steps, result: { route: null } };
+    }
+    // number the edges in path order
+    const used = Array(m).fill(false), lab = Array(m).fill(null);
+    for (let i = 0; i + 1 < route.length; i++) {
+      const e = edges.findIndex(([a, b], k) => !used[k] && a === route[i] && b === route[i + 1]);
+      used[e] = true; lab[e] = String(i + 1);
+    }
+    V.elabel = lab;
+    V.edge = V.edge.map(() => 'tree');
+    V.node = V.node.map(() => 'done');
+    R.snap('done', `Reverse the route: ${route.join(' → ')}. Every edge exactly once — the numbers show the order. Each dead end was reached last in its loop, so reversing puts the detours in the right places.`, panel());
+    return { steps: R.steps, result: { route } };
+  }
+
+  // ----------------------------------------- bridges and articulation points
+  function bridges(g) {
+    const { n, edges } = g, m = edges.length;
+    const R = recorder(n, m), V = R.v;
+    const adj = Array.from({ length: n }, () => []);
+    edges.forEach(([u, v], i) => { adj[u].push([v, i]); adj[v].push([u, i]); });
+    const disc = Array(n).fill(0), low = Array(n).fill(0), cut = Array(n).fill(false);
+    const found = [], stack = [];
+    let timer = 0, hot = new Set();
+    const label = (u) => (disc[u] ? `${disc[u]}/${low[u]}` : null);
+    const panel = () => {
+      const h = row('disc[]', arr(disc.map((d) => (d ? d : '·')), null))
+        + row('low[]', arr(low.map((d, i) => (disc[i] ? d : '·')), hot))
+        + row('bridges', chips(found.map(([u, v]) => ({ t: `${u}–${v}`, c: 'e-no' })), 'none yet'))
+        + row('cut nodes', chips(cut.map((c, u) => (c ? u : null)).filter((u) => u !== null).map((u) => ({ t: u, c: 'e-no' })), 'none yet'));
+      hot = new Set();
+      return h;
+    };
+    function mark(u) { V.badge[u] = label(u); }
+    function setNode(u, st) { V.node[u] = cut[u] ? st + ' cut' : st; }
+    function dfs(u, inEdge) {
+      disc[u] = low[u] = ++timer; stack.push(u);
+      mark(u); V.hot[u] = true; hot.add(u);
+      if (stack.length > 1) setNode(stack[stack.length - 2], 'wait');
+      setNode(u, 'cur');
+      R.snap('enter', `dfs(${u}): disc[${u}] = low[${u}] = ${disc[u]}. The badge reads disc/low.`, panel());
+      let children = 0;
+      for (const [v, id] of adj[u]) {
+        V.flow = [u, v, id];
+        if (id === inEdge) {
+          R.snap('skip', `${u} – ${v} is the edge we came in by. Skip it: it is not a second way back.`, panel(), { fast: true });
+          continue;
+        }
+        if (disc[v]) {
+          const old = low[u];
+          low[u] = Math.min(low[u], disc[v]);
+          if (V.edge[id] !== 'tree') V.edge[id] = 'back';
+          if (low[u] < old) {
+            mark(u); V.hot[u] = true; hot.add(u);
+            R.snap('back', `${u} – ${v} reaches ${v}, visited earlier (disc ${disc[v]}): a back edge, another way up. low[${u}] = min(${old}, ${disc[v]}) = ${low[u]}.`, panel());
+          } else {
+            R.snap('back', disc[v] > disc[u]
+              ? `${u} – ${v}: ${v} was visited later, deeper in this subtree, and already counted this edge. Nothing changes.`
+              : `${u} – ${v}: a back edge to ${v} (disc ${disc[v]}), but low[${u}] = ${low[u]} is already that low.`, panel(), { fast: true });
+          }
+          continue;
+        }
+        V.edge[id] = 'tree';
+        R.snap('call', `${v} is new: ${u} – ${v} becomes a tree edge. Recurse into dfs(${v}).`, panel());
+        dfs(v, id);
+        children++;
+        const old = low[u];
+        low[u] = Math.min(low[u], low[v]);
+        mark(u);
+        if (low[u] !== old) { V.hot[u] = true; hot.add(u); }
+        setNode(u, 'cur');
+        V.flow = [v, u, id];
+        const lines = ['lowup'];
+        let verdict;
+        if (low[v] > disc[u]) {
+          found.push([u, v]); V.edge[id] = 'bridge'; lines.push('bridge');
+          verdict = `low[${v}] = ${low[v]} > disc[${u}] = ${disc[u]}: nothing below ${v} reaches ${u} or above another way, so ${u} – ${v} is a bridge.`;
+        } else {
+          verdict = `low[${v}] = ${low[v]} ≤ disc[${u}] = ${disc[u]}: ${v}'s side has another way up, so ${u} – ${v} is not a bridge.`;
+        }
+        if (inEdge !== -1 && low[v] >= disc[u]) {
+          const was = cut[u];
+          cut[u] = true; setNode(u, 'cur'); lines.push('cut');
+          if (!was) verdict += ` And low[${v}] ≥ disc[${u}]: removing ${u} would cut ${v}'s side off, so ${u} is an articulation point.`;
+        }
+        R.snap(lines, `Back from dfs(${v}): low[${u}] = min(low[${u}], low[${v}]) = ${low[u]}. ${verdict}`, panel());
+      }
+      if (inEdge === -1) {
+        if (children > 1) {
+          cut[u] = true;
+          setNode(u, 'done');
+          R.snap('root', `${u} is the root of this DFS and has ${children} children: they can only reach each other through ${u}, so ${u} is an articulation point.`, panel());
+        } else {
+          setNode(u, 'done');
+          R.snap('root', `${u} is the root of this DFS with ${children} child${children === 1 ? '' : 'ren'}: removing it disconnects nothing, so it is not an articulation point.`, panel(), { fast: true });
+        }
+      }
+      setNode(u, 'done');
+      stack.pop();
+      if (stack.length) setNode(stack[stack.length - 1], 'cur');
+    }
+    for (let u = 0; u < n; u++) if (!disc[u]) dfs(u, -1);
+    V.node = V.node.map((s, u) => (cut[u] ? 'done cut' : 'done'));
+    R.snap('root', `Done in one DFS, O(V + E). Bridges (red): ${found.map(([u, v]) => `${u}–${v}`).join(', ') || 'none'}. Articulation points (red ring): ${cut.map((c, u) => (c ? u : null)).filter((u) => u !== null).join(', ') || 'none'}.`, panel());
+    return { steps: R.steps, result: { bridges: found, cut } };
+  }
+
+  const ALGO = { bfs, dfs, topo, kruskal, prim, dijkstra, astar, bellman, floyd, dsu, euler, bridges, forestLayout, Heap };
   if (typeof module !== 'undefined' && module.exports) module.exports = ALGO;
   else root.ALGO = ALGO;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
-/* Graph player: renders a step list from algos.js as an animated SVG graph,
-   a data-structure panel, narration and a C++ listing with the live line lit. */
+/* Graph player: renders a step list from algos.js as an animated SVG graph
+   (or grid), a data-structure panel, narration and a C++ listing with the
+   live line lit. */
 (function () {
   'use strict';
   const ALGO = window.ALGO;
-  const SVGNS = 'http://www.w3.org/2000/svg';
   const R = 19;           // node radius
   const CW = 7.2;         // JetBrains Mono advance at 12px
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1506,8 +2846,11 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     return `rgb(${c.map((v, i) => Math.round(bg[i] + (v - bg[i]) * a)).join(',')})`;
   };
   const PTINT = PALETTE.map((c) => tint(c, 0.2));
+  const minus = (x) => String(x).replace('-', '−');
 
   // ------------------------------------------------------------- graphs
+  const GRID_ROWS = ['................', '................', '................', '.......#........', '.......#........',
+    '.......#........', '................', '................', '................'];
   const GRAPHS = {
     grid: {
       n: 10,
@@ -1528,6 +2871,38 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       bdir: ['w', 'n', 's', 'e', 'n', 's', 'e'],
       edges: [[0, 1, 4], [0, 2, 1], [1, 2, 2], [1, 3, 5], [1, 4, 9], [2, 3, 6], [2, 5, 10], [3, 4, 3], [3, 5, 8], [4, 5, 11], [4, 6, 7], [5, 6, 12]],
     },
+    bf: {
+      n: 6, directed: true, weighted: true,
+      pos: [[70, 180], [220, 70], [220, 290], [400, 70], [400, 290], [560, 180]],
+      bdir: ['w', 'n', 's', 'n', 's', 'e'],
+      edges: [[3, 5, 4], [4, 5, 3], [3, 4, -2], [1, 3, 5], [2, 4, 7], [2, 1, -3], [0, 2, 4], [0, 1, 6]],
+      extra: [4, 1, -6],
+    },
+    fw: {
+      n: 5, directed: true, weighted: true,
+      pos: [[100, 80], [320, 185], [540, 80], [100, 290], [540, 290]],
+      bdir: ['n', 'n', 'n', 's', 's'],
+      edges: [[0, 1, 3], [0, 3, 8], [1, 2, 2], [1, 4, 7], [2, 0, 4], [2, 4, 1], [3, 4, 1], [4, 3, 3]],
+    },
+    uf: {
+      n: 8, directed: true, custom: true,
+      bdir: Array(8).fill('n'), edges: [],
+      ops: [['union', 0, 1], ['union', 2, 3], ['union', 1, 3], ['union', 4, 5], ['union', 6, 7],
+        ['union', 5, 7], ['union', 0, 2], ['union', 3, 6], ['same', 0, 7]],
+    },
+    eu: {
+      n: 6, directed: true,
+      pos: [[200, 180], [70, 300], [380, 180], [290, 60], [530, 90], [530, 280]],
+      bdir: Array(6).fill('n'),
+      edges: [[0, 1], [0, 2], [2, 3], [3, 0], [2, 4], [4, 5], [5, 2]],
+    },
+    br: {
+      n: 9,
+      pos: [[60, 110], [60, 270], [180, 190], [300, 190], [390, 90], [480, 190], [390, 290], [590, 110], [590, 270]],
+      bdir: ['n', 's', 'n', 'n', 'n', 'n', 's', 'n', 's'],
+      edges: [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [3, 6], [4, 5], [5, 6], [5, 7], [7, 8]],
+    },
+    maze: { R: 9, C: 16, rows: GRID_ROWS, s: [4, 1], t: [4, 14] },
   };
 
   const UI = {
@@ -1540,8 +2915,24 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       legend: [['n idle', 'unvisited'], ['n wait', 'paused on the call stack'], ['n cur', 'current call'], ['n done', 'finished'], ['e tree', 'tree edge'], ['e flow', 'edge being checked']],
     },
     topo: {
-      graph: 'dag', file: 'topo.cpp', cycle: true, name: 'topological sort',
+      graph: 'dag', file: 'topo.cpp', extra: ['add edge 4 → 5', 'it closes a cycle'], name: 'topological sort',
       legend: [['n idle', 'waiting on prerequisites'], ['n wait', 'ready, in the queue'], ['n cur', 'being placed'], ['n done', 'placed'], ['e gone', 'removed edge'], ['e flow', 'edge being removed'], ['n bad', 'stuck in a cycle']],
+    },
+    dijkstra: {
+      graph: 'weighted', source: 0, file: 'dijkstra.cpp', shuffle: true, name: "Dijkstra's algorithm",
+      legend: [['n idle', 'unreached (∞)'], ['n wait', 'tentative distance'], ['n cur', 'being settled'], ['n done', 'settled, final'], ['e cand', 'best route so far'], ['e tree', 'shortest-path tree'], ['e flow', 'edge being relaxed']],
+    },
+    astar: {
+      graph: 'maze', grid: true, file: 'astar.cpp', name: 'A* search', tempo: 0.42,
+      legend: [['c open', 'in the open heap (number = f)'], ['c cur', 'being expanded'], ['c closed', 'expanded'], ['c path', 'shortest path'], ['c wall', 'wall — click a cell to toggle']],
+    },
+    bellman: {
+      graph: 'bf', source: 0, file: 'bellman.cpp', extra: ['add 4 → 1 (−6)', 'closes a negative cycle'], name: 'Bellman–Ford', tempo: 0.8,
+      legend: [['n idle', 'unreached (∞)'], ['n wait', 'distance so far'], ['n done', 'final'], ['e cand', 'last improving edge'], ['e tree', 'shortest-path tree'], ['e flow', 'edge being relaxed'], ['n bad', 'negative cycle']],
+    },
+    floyd: {
+      graph: 'fw', file: 'floyd.cpp', name: 'Floyd–Warshall', linkBend: 16,
+      legend: [['n cur', 'k, the stop allowed this round'], ['n wait', 'the pair i, j that improves'], ['l path', 'i → … → k → … → j'], ['n done', 'all stops allowed']],
     },
     kruskal: {
       graph: 'weighted', file: 'kruskal.cpp', shuffle: true, name: "Kruskal's algorithm",
@@ -1551,68 +2942,21 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       graph: 'weighted', source: 0, file: 'prim.cpp', shuffle: true, name: "Prim's algorithm",
       legend: [['n done', 'in the tree'], ['n cur', 'just joined'], ['e tree', 'tree edge'], ['e cand', 'candidate in the heap'], ['e gone', 'both ends in the tree'], ['e bad', 'stale entry popped']],
     },
-    dijkstra: {
-      graph: 'weighted', source: 0, file: 'dijkstra.cpp', shuffle: true, name: "Dijkstra's algorithm",
-      legend: [['n idle', 'unreached (∞)'], ['n wait', 'tentative distance'], ['n cur', 'being settled'], ['n done', 'settled, final'], ['e cand', 'best route so far'], ['e tree', 'shortest-path tree'], ['e flow', 'edge being relaxed']],
+    dsu: {
+      graph: 'uf', file: 'dsu.cpp', name: 'union-find',
+      legend: [['n done', 'root of a set'], ['n idle', 'member'], ['l idle', 'parent pointer'], ['l hot', 'pointer just changed'], ['n wait', 'on the climb to the root']],
+    },
+    euler: {
+      graph: 'eu', file: 'euler.cpp', edgeLabels: true, name: 'Euler path',
+      legend: [['n cur', 'current node'], ['n wait', 'paused in walk()'], ['n done', 'all its edges used'], ['e gone', 'edge already walked'], ['e flow', 'edge being walked'], ['e tree', 'the finished path']],
+    },
+    bridges: {
+      graph: 'br', file: 'bridges.cpp', name: 'bridges and articulation points',
+      legend: [['n cur', 'current call'], ['n wait', 'on the call stack'], ['n done', 'finished'], ['e tree', 'DFS tree edge'], ['e back', 'back edge'], ['e bridge', 'bridge'], ['n cut', 'articulation point']],
     },
   };
 
-  // --------------------------------------------------------------- code
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  function parseCode(raw) {
-    const lines = raw.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
-    const marks = {};
-    const clean = lines.map((l, i) => {
-      const m = l.match(/\s*\/\/@([\w,]+)\s*$/);
-      if (!m) return l.replace(/\s+$/, '');
-      m[1].split(',').forEach((k) => { (marks[k] = marks[k] || []).push(i); });
-      return l.slice(0, m.index).replace(/\s+$/, '');
-    });
-    return { lines: clean, marks, text: clean.join('\n') + '\n' };
-  }
-  const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline'.split(' '));
-  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack Graph DSU'.split(' '));
-  function hl(line) {
-    if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
-    const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
-    let out = '', m;
-    while ((m = re.exec(line))) {
-      const t = m[0];
-      let c = '';
-      if (t.startsWith('//')) c = 't-cm';
-      else if (t[0] === '"' || t[0] === "'") c = 't-st';
-      else if (/^\d/.test(t)) c = 't-nu';
-      else if (/^[A-Za-z_]/.test(t)) {
-        if (KW.has(t)) c = 't-kw';
-        else if (TY.has(t)) c = 't-ty';
-        else if (/^[A-Z][A-Z0-9_]+$/.test(t)) c = 't-nu';
-        else if (/^\s*\(/.test(line.slice(re.lastIndex))) c = 't-fn';
-      }
-      out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
-    }
-    return out;
-  }
-  const linesHTML = (lines) => lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span><span class="tx">${hl(l) || ' '}</span></div>`).join('');
-
-  function copyText(text, btn) {
-    const done = () => { const o = btn.textContent; btn.textContent = 'copied'; setTimeout(() => { btn.textContent = o; }, 1400); };
-    const fallback = () => {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ }
-      ta.remove(); done();
-    };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
-    else fallback();
-  }
-  function download(text, name) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
+  const { esc, parseCode, linesHTML, copyText, download, mk } = window.TT;
 
   // ----------------------------------------------------------- geometry
   const DIR = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
@@ -1638,12 +2982,6 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     const A = bl(t0, t0), C = bl(t0, t1), B = bl(t1, t1), f = (v) => v.toFixed(1);
     return { d: `M${f(A[0])} ${f(A[1])}Q${f(C[0])} ${f(C[1])} ${f(B[0])} ${f(B[1])}`, mid: bez(p, c, q, 0.5) };
   }
-  function mk(tag, attrs, parent) {
-    const e = document.createElementNS(SVGNS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(e);
-    return e;
-  }
 
   const ICON = {
     first: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L8.6 12z"/></svg>',
@@ -1662,6 +3000,10 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="nd comp" style="--c:${PALETTE[0]};--ct:${PTINT[0]}"><circle class="dot" cx="6.5" cy="7" r="4.6"/></g><g class="nd comp" style="--c:${PALETTE[1]};--ct:${PTINT[1]}"><circle class="dot" cx="19" cy="7" r="4.6"/></g></svg>`;
       } else if (kind === 'n') {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="nd ${st}"><circle class="dot" cx="13" cy="7" r="5"/></g></svg>`;
+      } else if (kind === 'c') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="gc ${st}"><rect x="6" y="0.5" width="13" height="13"/></g></svg>`;
+      } else if (kind === 'l') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="lk ${st}" d="M2 7H19"/><path class="lkh ${st}" d="M18 3L24 7L18 11z"/></svg>`;
       } else if (st === 'flow') {
         svg = '<svg viewBox="0 0 26 14" aria-hidden="true"><path class="flow-base" d="M2 7H24"/><path class="flow-dots" d="M2 7H24"/></svg>';
       } else {
@@ -1676,7 +3018,10 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     constructor(host, key) {
       this.host = host; this.key = key; this.cfg = UI[key];
       this.base = GRAPHS[this.cfg.graph];
-      this.weights = this.base.edges.map((e) => e[2]);
+      this.isGrid = !!this.cfg.grid;
+      this.weights = this.base.edges ? this.base.edges.map((e) => e[2]) : [];
+      this.rows = this.isGrid ? this.base.rows.slice() : null;
+      this.zero = false;
       this.src = this.cfg.source === undefined ? null : this.cfg.source;
       this.cycle = false;
       this.i = 0; this.playing = false; this.speed = 1; this.timer = 0;
@@ -1692,7 +3037,11 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       const c = this.cfg, t = [];
       if (c.source !== undefined) t.push(`<span class="tool-src">start <b class="n">${this.src}</b></span><span class="hint">click a node to start there</span>`);
       if (c.shuffle) t.push('<button class="tbtn" type="button" data-a="shuffle">shuffle weights</button><button class="tbtn" type="button" data-a="orig">original weights</button>');
-      if (c.cycle) t.push('<button class="tbtn" type="button" data-a="cycle" aria-pressed="false">add edge 4 → 5</button><span class="hint">it closes a cycle</span>');
+      if (c.extra) t.push(`<button class="tbtn" type="button" data-a="cycle" aria-pressed="false">${c.extra[0]}</button><span class="hint">${c.extra[1]}</span>`);
+      if (c.grid) {
+        t.push('<span class="seg" role="group" aria-label="Heuristic"><button class="tbtn" type="button" data-a="hman" aria-pressed="true">h = Manhattan</button><button class="tbtn" type="button" data-a="hzero" aria-pressed="false">h = 0 (Dijkstra)</button></span>');
+        t.push('<button class="tbtn" type="button" data-a="resetmap">reset walls</button><span class="hint">click cells to draw walls</span>');
+      }
       return t.join('');
     }
 
@@ -1702,7 +3051,7 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         <div class="pl-stage">
           <div class="pl-tools">${this.toolsHTML()}</div>
           <div class="pl-svgwrap" tabindex="0" aria-label="Animated ${c.name}. Left and right arrow keys step through it, space plays and pauses.">
-            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="Graph for the ${c.name} walkthrough"></svg>
+            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : 'Graph'} for the ${c.name} walkthrough"></svg>
           </div>
           <div class="pl-ctrl">
             <button class="btn" type="button" data-a="first" aria-label="Back to the first step">${ICON.first}</button>
@@ -1727,7 +3076,7 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
           <div class="code-run">
             <div class="cmd"><b>$</b> g++ -std=c++17 ${c.file} &amp;&amp; ./a.out</div>
             <pre class="out">${esc(this.output)}</pre>
-            <p class="mod" hidden>You changed the graph above; the program still runs the original one${c.source !== undefined ? ' from node 0' : ''}.</p>
+            <p class="mod" hidden>You changed the ${this.isGrid ? 'map' : 'graph'} above; the program still runs the original one${c.source !== undefined ? ' from node 0' : ''}.</p>
           </div>
         </div>`;
       const $ = (s) => this.host.querySelector(s);
@@ -1742,11 +3091,16 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         const b = ev.target.closest('[data-a]');
         if (b) { this.action(b.dataset.a, b); return; }
         const nd = ev.target.closest('.nd.pick');
-        if (nd) this.pick(+nd.dataset.k);
+        if (nd) { this.pick(+nd.dataset.k); return; }
+        const cell = ev.target.closest('.gc.pick');
+        if (cell) this.toggleWall(+cell.dataset.r, +cell.dataset.c);
       });
       this.svg.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
         const nd = ev.target.closest && ev.target.closest('.nd.pick');
-        if (nd && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.stopPropagation(); this.pick(+nd.dataset.k); }
+        const cell = ev.target.closest && ev.target.closest('.gc.pick');
+        if (nd) { ev.preventDefault(); ev.stopPropagation(); this.pick(+nd.dataset.k); }
+        else if (cell) { ev.preventDefault(); ev.stopPropagation(); this.toggleWall(+cell.dataset.r, +cell.dataset.c); }
       });
       this.host.querySelector('.pl-stage').addEventListener('keydown', (ev) => this.key_(ev));
       this.scrub.addEventListener('input', () => { this.pause(); this.seek(+this.scrub.value, false); });
@@ -1760,6 +3114,7 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
           if (p !== this.portrait) {
             this.portrait = p;
             this.svg.setAttribute('viewBox', p ? '0 0 360 640' : '0 0 640 360');
+            if (this.isGrid) this.buildSvg();
             this.shown = null;
             this.seek(this.i, false);
           }
@@ -1770,7 +3125,7 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
     key_(ev) {
       const tag = ev.target.tagName;
       if (tag === 'INPUT' || tag === 'SELECT') return;
-      const onButton = tag === 'BUTTON' || (ev.target.closest && ev.target.closest('.nd.pick'));
+      const onButton = tag === 'BUTTON' || (ev.target.closest && ev.target.closest('.nd.pick, .gc.pick'));
       switch (ev.key) {
         case 'ArrowRight': ev.preventDefault(); this.pause(); this.seek(this.i + 1, true); break;
         case 'ArrowLeft': ev.preventDefault(); this.pause(); this.seek(this.i - 1, true); break;
@@ -1797,6 +3152,9 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         }
         case 'orig': this.weights = this.base.edges.map((e) => e[2]); this.rebuild(); break;
         case 'cycle': this.cycle = !this.cycle; this.rebuild(); break;
+        case 'hman': if (this.zero) { this.zero = false; this.rebuild(); } break;
+        case 'hzero': if (!this.zero) { this.zero = true; this.rebuild(); } break;
+        case 'resetmap': this.rows = this.base.rows.slice(); this.rebuild(); break;
         default:
       }
     }
@@ -1807,11 +3165,21 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       this.rebuild();
     }
 
+    toggleWall(r, c) {
+      const { s, t } = this.base;
+      if ((r === s[0] && c === s[1]) || (r === t[0] && c === t[1])) return;
+      const row = this.rows[r].split('');
+      row[c] = row[c] === '#' ? '.' : '#';
+      this.rows[r] = row.join('');
+      this.rebuild();
+    }
+
     graph() {
       const b = this.base;
+      if (this.isGrid) return { R: b.R, C: b.C, rows: this.rows.slice(), s: b.s, t: b.t };
       let edges = b.edges.map((e, i) => (b.weighted ? [e[0], e[1], this.weights[i]] : [e[0], e[1]]));
-      if (this.cycle) edges = edges.concat([b.extra]);
-      return { n: b.n, edges, directed: !!b.directed };
+      if (this.cycle) edges = edges.concat([b.extra.slice()]);
+      return { n: b.n, edges, directed: !!b.directed, ops: b.ops };
     }
 
     updateTools() {
@@ -1820,16 +3188,21 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       if (s) s.textContent = this.src;
       const cy = t.querySelector('[data-a=cycle]');
       if (cy) cy.setAttribute('aria-pressed', String(this.cycle));
+      const hm = t.querySelector('[data-a=hman]'), hz = t.querySelector('[data-a=hzero]');
+      if (hm) { hm.setAttribute('aria-pressed', String(!this.zero)); hz.setAttribute('aria-pressed', String(this.zero)); }
       const orig = this.weights.every((w, i) => w === this.base.edges[i][2]);
       const ob = t.querySelector('[data-a=orig]');
       if (ob) ob.disabled = orig;
-      this.mod.hidden = orig && !this.cycle && (this.src === null || this.src === 0);
+      const sameMap = !this.isGrid || this.rows.every((r, i) => r === this.base.rows[i]);
+      const rb = t.querySelector('[data-a=resetmap]');
+      if (rb) rb.disabled = sameMap;
+      this.mod.hidden = orig && sameMap && !this.cycle && (this.src === null || this.src === 0);
     }
 
     rebuild() {
       this.pause();
       this.g = this.graph();
-      this.steps = ALGO[this.key](this.g, this.src).steps;
+      this.steps = this.isGrid ? ALGO.astar(this.g, { zero: this.zero }).steps : ALGO[this.key](this.g, this.src).steps;
       this.buildSvg();
       this.scrub.max = String(this.steps.length - 1);
       this.shown = null;
@@ -1837,7 +3210,43 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       this.updateTools();
     }
 
+    // ---------------- grid (A*)
+    gridGeom() {
+      const { R: RR, C } = this.g, cs = 34;
+      return this.portrait
+        ? { cs, x: (r) => (360 - RR * cs) / 2 + r * cs, y: (r, c) => (640 - C * cs) / 2 + c * cs }
+        : { cs, x: (r, c) => (640 - C * cs) / 2 + c * cs, y: (r) => (360 - RR * cs) / 2 + r * cs };
+    }
+    buildGrid() {
+      const svg = this.svg, { R: RR, C, s, t } = this.g, G = this.gridGeom();
+      svg.textContent = '';
+      this.cEls = []; this.cTxt = [];
+      for (let r = 0; r < RR; r++) {
+        for (let c = 0; c < C; c++) {
+          const sg = (r === s[0] && c === s[1]) || (r === t[0] && c === t[1]);
+          const g = mk('g', { class: 'gc free' + (sg ? ' sg' : ' pick'), 'data-r': r, 'data-c': c }, svg);
+          if (!sg) { g.setAttribute('tabindex', '-1'); }
+          const x = G.x(r, c), y = G.y(r, c);
+          mk('rect', { x: x + 1, y: y + 1, width: G.cs - 2, height: G.cs - 2, rx: 2 }, g);
+          const tx = mk('text', { x: x + G.cs / 2, y: y + G.cs / 2 + 0.5 }, g);
+          if (sg) tx.textContent = r === s[0] && c === s[1] ? 'S' : 'G';
+          this.cEls.push(g); this.cTxt.push(tx);
+        }
+      }
+    }
+    renderGrid(s) {
+      const { C, s: S, t: T } = this.g;
+      s.cells.forEach((st, k) => {
+        const r = Math.floor(k / C), c = k % C;
+        const sg = (r === S[0] && c === S[1]) || (r === T[0] && c === T[1]);
+        this.cEls[k].setAttribute('class', `gc ${st}${sg ? ' sg' : ' pick'}`);
+        if (!sg) this.cTxt[k].textContent = s.ctext[k] || '';
+      });
+    }
+
+    // ---------------- graphs
     buildSvg() {
+      if (this.isGrid) { this.buildGrid(); return; }
       const svg = this.svg, key = this.key, pick = this.cfg.source !== undefined;
       svg.textContent = '';
       const defs = mk('defs', {}, svg);
@@ -1846,22 +3255,26 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         mk('path', { d: 'M0 0.6L10 5L0 9.4z' }, m);
       };
       if (this.base.directed) ['idle', 'tree', 'fwd', 'gone', 'bad', 'act', 'path', 'cand'].forEach((s) => marker(`ah-${key}-${s}`, `ah ah-${s}`));
+      ['idle', 'hot', 'path'].forEach((s) => marker(`lh-${key}-${s}`, `lkh ${s}`));
       marker(`fa-${key}`, 'fa');
       this.gE = mk('g', { class: 'edges' }, svg);
+      this.gL = mk('g', { class: 'links' }, svg);
       this.gF = mk('g', { class: 'flowg' }, svg);
       this.gW = mk('g', { class: 'wls' }, svg);
       this.gN = mk('g', { class: 'nodes' }, svg);
       this.eEls = this.g.edges.map(() => mk('path', { class: 'eg idle' }, this.gE));
-      this.wEls = this.base.weighted ? this.g.edges.map((e) => {
-        const g = mk('g', { class: 'wl' }, this.gW);
-        const w = String(e[2]).length * CW + 10;
-        mk('rect', { x: -w / 2, y: -9, width: w, height: 18, rx: 9 }, g);
-        mk('text', { x: 0, y: 0.5 }, g).textContent = e[2];
-        return g;
+      this.hasLabels = !!(this.base.weighted || this.cfg.edgeLabels);
+      this.wText = [];
+      this.wEls = this.hasLabels ? this.g.edges.map(() => {
+        const g = mk('g', { class: 'wl', visibility: 'hidden' }, this.gW);
+        const rect = mk('rect', { y: -9, height: 18, rx: 9 }, g);
+        const text = mk('text', { x: 0, y: 0.5 }, g);
+        this.wText.push(null);
+        return { g, rect, text };
       }) : null;
       this.flowBase = mk('path', { class: 'flow-base', visibility: 'hidden' }, this.gF);
       this.flowDots = mk('path', { class: 'flow-dots', visibility: 'hidden', 'marker-end': `url(#fa-${key})` }, this.gF);
-      this.nEls = []; this.bEls = []; this.badgeText = [];
+      this.nEls = []; this.bEls = []; this.badgeText = []; this.lEls = []; this.links = null;
       for (let k = 0; k < this.base.n; k++) {
         const g = mk('g', { class: 'nd idle', 'data-k': k }, this.gN);
         if (pick) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Start from node ${k}`); }
@@ -1892,9 +3305,10 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
         });
         dirs = Array(n).fill('s');
       } else {
-        pos = this.base.pos.map((p) => p.slice());
-        bends = this.g.edges.map(() => 0);
-        dirs = this.base.bdir;
+        pos = (s.layout === 'custom' && s.pos ? s.pos : this.base.pos).map((p) => p.slice());
+        const has = new Set(this.g.edges.map(([u, v]) => u + ',' + v));
+        bends = this.g.edges.map(([u, v]) => (has.has(v + ',' + u) ? 24 : 0));
+        dirs = this.base.bdir || Array(n).fill('n');
       }
       if (this.portrait) { pos = pos.map(([x, y]) => [y, x]); bends = bends.map((b) => -b); }
       return { pos, bends, dirs };
@@ -1907,9 +3321,10 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       this.g.edges.forEach((e, i) => {
         const cv = curve(pos[e[0]], pos[e[1]], bends[i], R, directed ? R + 1.5 : R);
         this.eEls[i].setAttribute('d', cv.d);
-        if (this.wEls) this.wEls[i].setAttribute('transform', `translate(${cv.mid[0].toFixed(1)} ${cv.mid[1].toFixed(1)})`);
+        if (this.wEls) this.wEls[i].g.setAttribute('transform', `translate(${cv.mid[0].toFixed(1)} ${cv.mid[1].toFixed(1)})`);
       });
       for (let k = 0; k < this.base.n; k++) this.placeBadge(k);
+      this.placeLinks();
       this.placeFlow();
     }
 
@@ -1926,6 +3341,27 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       b.r.setAttribute('width', w.toFixed(1));
       b.t.setAttribute('x', cx.toFixed(1));
       b.t.setAttribute('y', (cy + 0.5).toFixed(1));
+    }
+
+    setLinks(links) {
+      this.links = links;
+      while (this.lEls.length > (links ? links.length : 0)) this.lEls.pop().remove();
+      if (!links) return;
+      links.forEach(([, , cls], i) => {
+        if (!this.lEls[i]) this.lEls[i] = mk('path', {}, this.gL);
+        this.lEls[i].setAttribute('class', 'lk ' + cls);
+        this.lEls[i].setAttribute('marker-end', `url(#lh-${this.key}-${cls})`);
+      });
+      this.placeLinks();
+    }
+
+    placeLinks() {
+      if (!this.links || !this.L) return;
+      this.links.forEach(([a, b], i) => {
+        if (!this.lEls[i]) return;
+        const bend = (this.cfg.linkBend || 0) * (this.portrait ? -1 : 1);
+        this.lEls[i].setAttribute('d', curve(this.L.pos[a], this.L.pos[b], bend, R + 1, R + 2).d);
+      });
     }
 
     placeFlow() {
@@ -1962,47 +3398,64 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       this.i = Math.max(0, Math.min(this.steps.length - 1, i));
       const s = this.steps[this.i];
 
-      const shape = s.layout + (s.order ? ':' + s.order.join(',') : '');
-      if (shape !== this.shown) {
-        const L = this.layoutFor(s);
-        if (animate && this.shown !== null && this.L && !reduce.matches) this.animateTo(L);
-        else { cancelAnimationFrame(this.anim); this.place(L); }
-        this.shown = shape;
+      if (this.isGrid) {
+        this.renderGrid(s);
+      } else {
+        const shape = s.layout + (s.order ? ':' + s.order.join(',') : '') + (s.layout === 'custom' && s.pos ? ':' + s.pos.map((p) => p.map(Math.round).join(',')).join(';') : '');
+        this.setLinks(s.links);
+        if (shape !== this.shown) {
+          const L = this.layoutFor(s);
+          if (animate && this.shown !== null && this.L && !reduce.matches) this.animateTo(L);
+          else { cancelAnimationFrame(this.anim); this.place(L); }
+          this.shown = shape;
+        }
+
+        s.node.forEach((st, k) => {
+          const g = this.nEls[k];
+          let cls = 'nd ' + st;
+          if (k === this.src) cls += ' src';
+          if (this.cfg.source !== undefined) cls += ' pick';
+          if (s.ncol[k] !== null) {
+            cls += ' comp';
+            g.style.setProperty('--c', PALETTE[s.ncol[k] % PALETTE.length]);
+            g.style.setProperty('--ct', PTINT[s.ncol[k] % PALETTE.length]);
+          } else { g.style.removeProperty('--c'); g.style.removeProperty('--ct'); }
+          g.setAttribute('class', cls);
+          if (this.badgeText[k] !== s.badge[k]) {
+            this.badgeText[k] = s.badge[k];
+            this.bEls[k].t.textContent = s.badge[k] || '';
+            this.placeBadge(k);
+          }
+          this.bEls[k].g.setAttribute('class', s.hot[k] ? 'bd hot' : 'bd');
+        });
+
+        s.edge.forEach((st, i) => {
+          const el = this.eEls[i], comp = st === 'tree' && s.ecol[i] !== null;
+          el.setAttribute('class', 'eg ' + st + (comp ? ' comp' : ''));
+          if (comp) el.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else el.style.removeProperty('--c');
+          if (this.base.directed) el.setAttribute('marker-end', `url(#ah-${this.key}-${['bridge', 'back'].includes(st) ? 'idle' : st})`);
+          if (this.wEls) {
+            const w = this.wEls[i];
+            const txt = s.elabel ? s.elabel[i] : this.base.weighted ? minus(this.g.edges[i][2]) : null;
+            if (txt !== this.wText[i]) {
+              this.wText[i] = txt;
+              if (txt === null) w.g.setAttribute('visibility', 'hidden');
+              else {
+                w.g.removeAttribute('visibility');
+                w.text.textContent = txt;
+                const wd = String(txt).length * CW + 10;
+                w.rect.setAttribute('x', (-wd / 2).toFixed(1));
+                w.rect.setAttribute('width', wd.toFixed(1));
+              }
+            }
+            w.g.setAttribute('class', 'wl ' + st + (comp ? ' comp' : '') + (this.base.weighted && this.g.edges[i][2] < 0 ? ' neg' : ''));
+            if (comp) w.g.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else w.g.style.removeProperty('--c');
+          }
+        });
+
+        this.flow = s.flow;
+        this.placeFlow();
       }
-
-      s.node.forEach((st, k) => {
-        const g = this.nEls[k];
-        let cls = 'nd ' + st;
-        if (k === this.src) cls += ' src';
-        if (this.cfg.source !== undefined) cls += ' pick';
-        if (s.ncol[k] !== null) {
-          cls += ' comp';
-          g.style.setProperty('--c', PALETTE[s.ncol[k] % PALETTE.length]);
-          g.style.setProperty('--ct', PTINT[s.ncol[k] % PALETTE.length]);
-        } else { g.style.removeProperty('--c'); g.style.removeProperty('--ct'); }
-        g.setAttribute('class', cls);
-        if (this.badgeText[k] !== s.badge[k]) {
-          this.badgeText[k] = s.badge[k];
-          this.bEls[k].t.textContent = s.badge[k] || '';
-          this.placeBadge(k);
-        }
-        this.bEls[k].g.setAttribute('class', s.hot[k] ? 'bd hot' : 'bd');
-      });
-
-      s.edge.forEach((st, i) => {
-        const el = this.eEls[i], comp = st === 'tree' && s.ecol[i] !== null;
-        el.setAttribute('class', 'eg ' + st + (comp ? ' comp' : ''));
-        if (comp) el.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else el.style.removeProperty('--c');
-        if (this.base.directed) el.setAttribute('marker-end', `url(#ah-${this.key}-${st})`);
-        if (this.wEls) {
-          const w = this.wEls[i];
-          w.setAttribute('class', 'wl ' + st + (comp ? ' comp' : ''));
-          if (comp) w.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else w.style.removeProperty('--c');
-        }
-      });
-
-      this.flow = s.flow;
-      this.placeFlow();
 
       this.say.innerHTML = s.text;
       this.ds.innerHTML = s.panel;
@@ -2045,24 +3498,15 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
       clearTimeout(this.timer);
       if (!this.playing) return;
       const s = this.steps[this.i];
-      const delay = ((s.fast ? 0.5 : 1) * (s.layout === 'line' ? 1.6 : 1) * 1300) / this.speed;
+      const delay = ((s.fast ? 0.5 : 1) * (s.layout === 'line' ? 1.6 : 1) * (this.cfg.tempo || 1) * 1300) / this.speed;
       this.timer = setTimeout(() => {
         if (this.i < this.steps.length - 1) { this.seek(this.i + 1, true); this.tick(); } else this.pause();
       }, delay);
     }
   }
 
-  // ------------------------------------------------- static code snippets
-  function buildSnippets() {
-    document.querySelectorAll('.snip[data-src]').forEach((box) => {
-      const code = parseCode(document.getElementById(box.dataset.src).textContent);
-      box.innerHTML = `<div class="code-bar"><span class="fname">${esc(box.dataset.name)}</span><span class="sp"></span><button class="cbtn" type="button">copy</button></div><div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${esc(box.dataset.name)}">${linesHTML(code.lines)}</div>`;
-      box.querySelector('.cbtn').addEventListener('click', (ev) => copyText(code.text, ev.currentTarget));
-    });
-  }
-
   // ----------------------------------------------------------------- tabs
-  const KEYS = ['bfs', 'dfs', 'topo', 'kruskal', 'prim', 'dijkstra'];
+  const KEYS = Array.from(document.querySelectorAll('[role=tab]')).map((t) => t.id.slice(2));
   const players = {};
   const tabEl = (k) => document.getElementById('t-' + k);
   function select(key, opts) {
@@ -2085,7 +3529,7 @@ int minCostConnectPoints(const vector<vector<int>>& p) {
   }
 
   function init() {
-    buildSnippets();
+    window.TT.buildSnippets();
     const bar = document.querySelector('.tabs');
     bar.addEventListener('click', (ev) => {
       const t = ev.target.closest('[role=tab]');

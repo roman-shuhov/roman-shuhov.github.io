@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P vs NP — telling hard problems from easy ones · termit.dev</title>
+<meta name="description" content="How to tell NP-hard problems from polynomial ones in a coding interview, and what to do once you know: bitmask DP, meet in the middle, DP over sums, backtracking, approximation. With C++ tested against brute force.">
+<meta property="og:title" content="P vs NP — telling hard problems from easy ones · termit.dev">
+<meta property="og:description" content="Spot the NP-hard problem, check its easy twin, and let the constraints pick the technique.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050805'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='11' fill='none' stroke='%231e9e5c' stroke-width='2'/%3E%3Ccircle cx='11' cy='16' r='5' fill='%2300ff41'/%3E%3Ccircle cx='22.5' cy='16' r='3.2' fill='%23ffb000'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;0,800;1,400&amp;display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+:root {
+  --bg: #050805;
+  --panel: #0a120c;
+  --panel-2: #071009;
+  --line: #103d22;
+  --green: #00ff41;
+  --bright: #b4ffcd;
+  --dim: #1e9e5c;
+  --faint: #0f5c33;
+  --amber: #ffb000;
+  --red: #ff5c5c;
+  --text: #a3e4b8;
+  --edge: #1d7444;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 70px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.7 var(--mono); min-height: 100vh; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+::selection { background: var(--green); color: #031007; }
+a { color: var(--green); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--green); }
+:focus-visible { outline: 1px solid var(--green); outline-offset: 2px; }
+button, select, input { font: inherit; }
+code, .k { color: var(--bright); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scanlines {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,.16) 3px);
+  mix-blend-mode: multiply;
+}
+
+/* ---------- header ---------- */
+.top { border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.logo { font-weight: 800; font-size: 16px; color: var(--bright); letter-spacing: .1em; text-decoration: none; }
+.logo small { color: var(--dim); font-weight: 400; font-size: 11px; letter-spacing: 0; margin-left: 8px; }
+.top .sp { flex: 1; }
+.back { color: var(--dim); font-size: 12px; text-decoration: none; }
+.back:hover { color: var(--green); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+.intro { padding: 30px 0 22px; }
+.intro h1 { margin: 0 0 10px; font-size: clamp(24px, 4.2vw, 34px); line-height: 1.2; font-weight: 800; color: var(--bright); letter-spacing: .01em; }
+.intro h1 .cur { display: inline-block; width: .55em; height: 1em; background: var(--green); vertical-align: -0.12em; margin-left: .15em; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.intro p { margin: 0; max-width: 78ch; }
+
+/* ---------- tabs ---------- */
+.tabs-bar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tgroup { flex: none; display: flex; flex-direction: column; padding-top: 7px; }
+.tgroup + .tgroup { border-left: 1px solid var(--line); margin-left: 6px; padding-left: 6px; }
+.tglabel { font-size: 11px; color: var(--dim); padding: 0 12px; white-space: nowrap; }
+.tgtabs { display: flex; }
+.tab { appearance: none; background: none; border: 0; padding: 4px 12px 9px; cursor: pointer; text-align: left; color: var(--dim); white-space: nowrap; flex: none; }
+.tab b { display: block; font-size: 14px; font-weight: 700; color: var(--text); }
+.tab:hover b { color: var(--bright); }
+.tab:focus-visible { outline-offset: -3px; }
+.tab[aria-selected=true] { background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--green); }
+.tab[aria-selected=true] b { color: var(--green); }
+
+/* ---------- panel head ---------- */
+.panel { padding-bottom: 20px; }
+.ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 26px 0 8px; }
+.ph h2 { margin: 0; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.25; font-weight: 800; color: var(--bright); }
+.cx { color: var(--dim); font-size: 12px; }
+.cx b { color: var(--amber); font-weight: 700; }
+.lede { margin: 0 0 18px; max-width: 80ch; font-size: 14.5px; }
+
+/* ---------- player ---------- */
+.player { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pl-stage, .pl-code, .snip { border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.pl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); min-height: 43px; }
+.pl-tools:empty { display: none; }
+.tool-src { color: var(--text); }
+.hint { color: var(--dim); }
+.tbtn { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--bright); padding: 3px 10px; cursor: pointer; font-size: 12px; }
+.tbtn:hover:not(:disabled) { border-color: var(--dim); }
+.tbtn:disabled { color: var(--faint); cursor: default; }
+.tbtn[aria-pressed=true] { border-color: var(--red); color: var(--red); }
+.seg { display: inline-flex; }
+.seg .tbtn + .tbtn { border-left: 0; }
+.seg .tbtn[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
+.pl-svgwrap { background: var(--bg); }
+.pl-svg { display: block; width: 100%; height: auto; }
+.pl-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.btn { appearance: none; display: grid; place-items: center; width: 34px; height: 30px; padding: 0; background: var(--panel); border: 1px solid var(--line); color: var(--bright); cursor: pointer; }
+.btn svg { width: 15px; height: 15px; fill: currentColor; }
+.btn:hover:not(:disabled) { border-color: var(--dim); }
+.btn:disabled { color: var(--faint); cursor: default; }
+.btn.play { width: 46px; border-color: var(--green); color: var(--green); }
+.btn.play svg { width: 17px; height: 17px; }
+.scrub { flex: 1 1 120px; min-width: 100px; accent-color: var(--green); margin: 0 6px; }
+.count { font-size: 12px; color: var(--dim); min-width: 4.8em; text-align: right; font-variant-numeric: tabular-nums; }
+.speed { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 4px 8px; cursor: pointer; }
+.pl-say { margin: 0; padding: 10px 14px; min-height: 5.4em; border-top: 1px solid var(--line); color: var(--bright); font-size: 13.5px; line-height: 1.6; }
+.pl-say::before { content: '> '; color: var(--green); }
+.n { display: inline-block; min-width: 1.75em; padding: 0 .3em; border: 1px solid var(--dim); border-radius: 1em; text-align: center; line-height: 1.35; font-weight: 700; color: var(--bright); }
+.pl-ds { border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: 12.5px; }
+.ds-row { display: grid; grid-template-columns: 8.4em minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 3px 0; }
+.ds-k { color: var(--dim); }
+.ds-v { min-width: 0; }
+.ds-note { color: var(--dim); font-size: 11px; margin-right: 6px; }
+.none { color: var(--faint); }
+.chip { display: inline-block; border: 1px solid var(--line); padding: 0 7px; margin: 2px 5px 2px 0; line-height: 21px; color: var(--bright); white-space: nowrap; }
+.chip i { font-style: normal; color: var(--dim); }
+.chip.front, .chip.top { border-color: var(--amber); color: var(--amber); }
+.chip.stale { color: var(--faint); border-style: dashed; text-decoration: line-through; }
+.chip.stale i { color: var(--faint); }
+.chip.e-cur { border-color: var(--amber); color: var(--amber); }
+.chip.e-ok { border-color: var(--green); color: var(--green); }
+.chip.e-no { border-color: var(--red); color: var(--red); text-decoration: line-through; }
+.chip.e-skip { color: var(--faint); border-style: dashed; }
+.chip.e-skip i { color: var(--faint); }
+.sep { color: var(--dim); margin: 0 4px 0 -1px; }
+.arr { border-collapse: collapse; font-size: 12px; }
+.arr th { color: var(--dim); font-weight: 400; padding: 0 2px; min-width: 2.35em; text-align: center; }
+.arr td { border: 1px solid var(--line); color: var(--bright); text-align: center; padding: 1px 3px; transition: color .3s, border-color .3s; }
+.arr td.fin, .arr td.root { color: var(--green); }
+.arr td.cur { background: rgba(255,176,0,.14); }
+.arr td.hot { color: var(--amber); border-color: var(--amber); }
+.ds-v:has(.arr) { overflow-x: auto; }
+.arr.mat th { padding: 0 6px; }
+.arr.mat td { min-width: 2.6em; }
+.arr.mat td.kk { background: rgba(255,176,0,.08); }
+.arr.mat td.diag { color: var(--dim); }
+.pl-legend { list-style: none; margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 11.5px; color: var(--dim); }
+.pl-legend li { display: flex; align-items: center; }
+.pl-legend svg { width: 26px; height: 14px; margin-right: 6px; flex: none; overflow: visible; }
+.pl-legend .keys { margin-left: auto; color: var(--dim); opacity: .75; }
+
+/* ---------- graph svg ---------- */
+.pl-svg text { font-family: var(--mono); }
+.eg { fill: none; stroke: var(--edge); stroke-width: 2; transition: stroke .3s, stroke-width .3s; }
+.eg.tree { stroke: var(--green); stroke-width: 3.5; }
+.eg.tree.comp { stroke: var(--c); }
+.eg.fwd { stroke: var(--green); stroke-width: 2.2; }
+.eg.cand { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.eg.gone { stroke: #0f3a21; }
+.eg.bad { stroke: var(--red); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.eg.act, .eg.path { stroke: var(--amber); stroke-width: 4; }
+.eg.back { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 5 5; }
+.eg.bridge { stroke: var(--red); stroke-width: 4.5; }
+.lk { fill: none; stroke: #2f9a5d; stroke-width: 2.2; transition: stroke .3s; }
+.lk.hot { stroke: var(--amber); stroke-width: 3; }
+.lk.path { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.lkh path, path.lkh { fill: #2f9a5d; }
+.lkh.hot path, path.lkh.hot, .lkh.path path, path.lkh.path { fill: var(--amber); }
+.ah path { fill: var(--edge); }
+.ah-tree path, .ah-fwd path { fill: var(--green); }
+.ah-gone path { fill: #0f3a21; }
+.ah-bad path { fill: var(--red); }
+.ah-act path, .ah-path path, .ah-cand path, .fa path { fill: var(--amber); }
+.flow-base { fill: none; stroke: var(--amber); stroke-width: 3.5; opacity: .5; }
+.flow-dots { fill: none; stroke: #ffe2a0; stroke-width: 4; stroke-linecap: round; stroke-dasharray: .1 11; animation: flow .5s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -11.1; } }
+.nd .dot { fill: var(--bg); stroke: var(--edge); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.nd .lb { fill: var(--dim); font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
+.nd.wait .dot { stroke: var(--amber); fill: #241a02; }
+.nd.wait .lb { fill: var(--amber); }
+.nd.cur .dot { stroke: var(--amber); fill: var(--amber); }
+.nd.cur .lb { fill: #1a1100; }
+.nd.done .dot { stroke: var(--green); fill: #08331a; }
+.nd.done .lb { fill: var(--bright); }
+.nd.bad .dot { stroke: var(--red); fill: #2e0d0d; }
+.nd.bad .lb { fill: var(--red); }
+.nd.comp .dot { stroke: var(--c); fill: var(--ct); }
+.nd.comp .lb { fill: var(--c); }
+.nd.cut .dot { stroke: var(--red); stroke-width: 3.5; }
+.nd.cut .lb { fill: #ffd0d0; }
+.nd .ring { fill: none; stroke: var(--amber); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.nd.cur .ring { animation: pulse 1.3s ease-out infinite; }
+@keyframes pulse { from { opacity: .85; transform: scale(.82); } to { opacity: 0; transform: scale(1.3); } }
+.nd .srcring { fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-dasharray: 3 3; opacity: 0; }
+.nd.src .srcring { opacity: 1; }
+.nd.pick { cursor: pointer; }
+.nd.pick:hover .dot { stroke-width: 3.2; }
+.nd.pick:focus { outline: none; }
+.nd.pick:focus-visible .srcring { opacity: 1; stroke: var(--green); stroke-dasharray: none; }
+.bd rect { fill: var(--panel); stroke: #155230; transition: stroke .3s; }
+.bd text { fill: var(--dim); font-size: 12px; text-anchor: middle; dominant-baseline: central; transition: fill .3s; }
+.bd.hot rect { stroke: var(--amber); }
+.bd.hot text { fill: var(--amber); }
+.wl rect { fill: var(--bg); stroke: #134a2a; transition: stroke .3s; }
+.wl text { fill: var(--dim); font-size: 12px; text-anchor: middle; dominant-baseline: central; transition: fill .3s; }
+.wl.tree rect { stroke: var(--green); }
+.wl.tree text { fill: var(--green); font-weight: 700; }
+.wl.tree.comp rect { stroke: var(--c); }
+.wl.tree.comp text { fill: var(--c); }
+.wl.act rect, .wl.path rect, .wl.cand rect { stroke: var(--amber); }
+.wl.act text, .wl.path text, .wl.cand text { fill: var(--amber); }
+.wl.bad rect { stroke: var(--red); }
+.wl.bad text { fill: var(--red); }
+.wl.gone text { fill: #1a5c35; }
+.wl.neg text { fill: #ff9a9a; }
+.wl.neg.tree text { fill: var(--green); }
+/* grid cells (A*) */
+.gc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.gc text { fill: var(--dim); font-size: 10.5px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.gc.wall rect { fill: #34413a; stroke: #4c5d53; }
+.gc.open rect { fill: #241a02; stroke: var(--amber); }
+.gc.open text { fill: var(--amber); }
+.gc.closed rect { fill: #0b2615; stroke: #17603a; }
+.gc.closed text { fill: #3fae6e; }
+.gc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.gc.cur text { fill: #1a1100; }
+.gc.path rect { fill: #138a3e; stroke: var(--green); }
+.gc.path text { fill: #eafff0; font-weight: 700; }
+.gc.sg text { font-size: 15px; font-weight: 800; fill: var(--bright); }
+.gc.sg rect { stroke: var(--green); stroke-width: 2; }
+.gc.pick { cursor: pointer; }
+.gc.pick:hover rect { stroke: var(--dim); }
+
+/* ---------- code ---------- */
+.pl-code { display: flex; flex-direction: column; }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.code-bar .sp { flex: 1; }
+.fname { color: var(--bright); font-weight: 700; }
+.fname::before { content: '● '; color: var(--faint); }
+.cbtn { appearance: none; background: none; border: 1px solid var(--line); color: var(--dim); font-size: 11.5px; padding: 2px 9px; cursor: pointer; }
+.cbtn:hover { color: var(--green); border-color: var(--dim); }
+.code-body { position: relative; overflow: auto; max-height: 640px; padding: 8px 0; background: #030603; font-size: 12.5px; line-height: 1.62; scrollbar-color: var(--faint) transparent; }
+.cl { display: flex; width: max-content; min-width: 100%; padding-right: 16px; transition: background-color .25s; }
+.cl .no { flex: none; width: 3.4em; padding-right: 1.1em; text-align: right; color: #1b4d2e; user-select: none; -webkit-user-select: none; }
+.cl .tx { white-space: pre; color: #93d3a9; }
+.cl.on { background: rgba(255,176,0,.13); box-shadow: inset 3px 0 0 var(--amber); }
+.cl.on .no { color: var(--amber); }
+.cl.on .tx { color: #fff1cf; }
+.t-kw { color: var(--green); }
+.t-ty { color: #5fe3ff; }
+.t-st, .t-nu { color: var(--amber); }
+.t-cm { color: var(--dim); font-style: italic; }
+.t-pp { color: #c69cff; }
+.t-fn { color: var(--bright); }
+.cl.on .t-cm { color: #d9c189; }
+.code-run { border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: 12px; }
+.cmd { color: var(--dim); }
+.cmd b { color: var(--green); }
+.out { margin: 4px 0 0; color: var(--bright); white-space: pre-wrap; font: inherit; line-height: 1.55; }
+.mod { margin: 8px 0 0; color: var(--amber); font-size: 11.5px; }
+
+/* ---------- article ---------- */
+.art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 48px; margin-top: 34px; }
+.art section { min-width: 0; margin-bottom: 18px; }
+.art .wide { grid-column: 1 / -1; }
+.art h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.art h3::before { content: '== '; color: var(--faint); }
+.art h3::after { content: ' =='; color: var(--faint); }
+.art p { margin: 0 0 12px; max-width: 76ch; }
+.art ol { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+.art ol li { counter-increment: s; position: relative; padding-left: 2.6em; margin: 0 0 11px; max-width: 74ch; }
+.art ol li::before { content: counter(s); position: absolute; left: 0; top: .1em; width: 1.75em; height: 1.75em; border: 1.5px solid var(--green); border-radius: 50%; text-align: center; line-height: 1.6em; font-size: 12px; font-weight: 700; color: var(--green); }
+.art ul { list-style: none; margin: 0; padding: 0; }
+.art ul li { position: relative; padding-left: 1.5em; margin: 0 0 9px; max-width: 76ch; }
+.art ul li::before { content: '›'; position: absolute; left: .2em; color: var(--green); font-weight: 700; }
+.art .snip { margin: 4px 0 8px; }
+.art .snip .code-body { max-height: none; }
+.caption { color: var(--dim); font-size: 12.5px; }
+.practice li a { font-weight: 700; }
+.practice .num { color: var(--dim); display: inline-block; min-width: 3.4em; }
+.practice .why { color: var(--dim); }
+.tag { font-size: 11px; color: var(--dim); border: 1px solid var(--line); padding: 0 5px; margin-left: 4px; white-space: nowrap; }
+.compare { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.compare th, .compare td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
+.compare th { color: var(--dim); font-weight: 400; }
+
+/* ---------- reference ---------- */
+.ref { border-top: 1px solid var(--line); margin-top: 26px; padding: 28px 0 10px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px 48px; }
+.ref h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.ref h2::before { content: '== '; color: var(--faint); }
+.ref h2::after { content: ' =='; color: var(--faint); }
+.cheat { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cheat th, .cheat td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cheat th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.cheat td:nth-child(2) { color: var(--bright); white-space: nowrap; }
+.cheat td:nth-child(3) { color: var(--amber); white-space: nowrap; font-size: 12px; }
+.cheat a { color: var(--bright); }
+.words { margin: 0; }
+.words dt { color: var(--bright); font-weight: 700; margin-top: 10px; }
+.words dt:first-child { margin-top: 0; }
+.words dd { margin: 2px 0 0; }
+footer { border-top: 1px solid var(--line); margin-top: 30px; }
+footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
+
+@media (max-width: 1020px) {
+  .player, .art, .ref { grid-template-columns: minmax(0, 1fr); }
+  .code-body { max-height: 460px; }
+}
+@media (max-width: 560px) {
+  body { font-size: 13.5px; }
+  .wrap, .top-in { padding-left: 14px; padding-right: 14px; }
+  .tab { padding: 8px 13px 7px; }
+  .pl-legend .keys { display: none; }
+  .ds-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cheat td:nth-child(2), .cheat td:nth-child(3) { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd.cur .ring, .flow-dots, .intro h1 .cur { animation: none; }
+  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td { transition: none; }
+}
+
+/* ================================================= P vs NP page */
+sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertical-align: baseline; }
+.js-only { display: none; }
+.js .js-only { display: block; }
+.top .back + .back { margin-left: 4px; }
+
+/* in-page nav: same bar as the graph tabs */
+.secnav .tab { display: block; padding: 10px 12px 9px; text-decoration: none; }
+.secnav .tab b { font-size: 13.5px; }
+.secnav .tab[aria-current=true] { background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--green); }
+.secnav .tab[aria-current=true] b { color: var(--green); }
+
+.np-sec { padding: 6px 0 18px; }
+.np-sec + .np-sec { border-top: 1px solid var(--line); margin-top: 22px; }
+.np-sec > .ph { margin-top: 30px; }
+.np-sec h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.np-sec h3::before { content: '== '; color: var(--faint); }
+.np-sec h3::after { content: ' =='; color: var(--faint); }
+.np-sec p { max-width: 78ch; }
+.np-sec .art { margin-top: 18px; }
+.box { border: 1px solid var(--line); background: var(--panel-2); padding: 14px 16px; }
+.lbl { color: var(--dim); font-size: 11.5px; margin-right: 6px; }
+.note { color: var(--dim); font-size: 12.5px; }
+.callout { border: 1px solid var(--faint); border-left: 3px solid var(--green); background: var(--panel-2); padding: 12px 16px; margin: 22px 0 6px; max-width: 86ch; }
+.callout p { margin: 0; }
+.callout b { color: var(--bright); }
+
+/* ---------- the four words */
+.defs { margin: 0; }
+.defs dt { color: var(--bright); font-weight: 800; font-size: 15px; margin-top: 16px; }
+.defs dt:first-child { margin-top: 0; }
+.defs dd { margin: 3px 0 0; max-width: 72ch; }
+.venn { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px auto 0; }
+.venn text { font-family: var(--mono); text-anchor: middle; }
+.venn .t1 { font-size: 16px; font-weight: 800; fill: var(--bright); }
+.venn .t2 { font-size: 11px; fill: var(--text); }
+.venn .r-np { fill: rgba(30,158,92,.07); stroke: var(--dim); stroke-width: 1.5; }
+.venn .r-p { fill: rgba(0,255,65,.10); stroke: var(--green); stroke-width: 1.5; }
+.venn .r-hard { fill: rgba(255,176,0,.07); stroke: var(--amber); stroke-width: 1.5; }
+.venn-cap { text-align: center; margin: 8px auto 0; max-width: 46ch; }
+
+/* ---------- spot it */
+.shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+.shape { border: 1px solid var(--line); background: var(--panel-2); padding: 14px 16px 6px; min-width: 0; }
+.shape h3 { color: var(--bright); font-size: 14px; }
+.shape h3::before, .shape h3::after { content: none; }
+.shape p { margin: 0 0 9px; font-size: 13px; }
+.shape .practice { list-style: none; padding: 0; margin: 4px 0 10px; }
+.shape .practice li { margin-bottom: 4px; font-size: 13px; }
+
+/* ---------- twins */
+.quiz { border: 1px solid var(--line); background: var(--panel-2); max-width: 820px; margin: 4px 0 22px; }
+.qz-head { display: flex; gap: 12px; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+.qz-head b { color: var(--bright); font-weight: 700; }
+.qz-q { margin: 0; padding: 16px 16px 6px; color: var(--bright); font-size: 17px; font-weight: 700; line-height: 1.45; min-height: 3.4em; }
+.qz-k { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 400; color: var(--dim); }
+.qz-btns { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 16px 14px; }
+.qz-btns .tbtn { font-size: 13.5px; padding: 6px 16px; }
+.qz-btns .tbtn.right { border-color: var(--green); color: var(--green); background: #072b14; }
+.qz-btns .tbtn.wrong { border-color: var(--red); color: var(--red); background: #2a0c0c; }
+.qz-btns .tbtn:disabled { cursor: default; }
+.qz-btns .tbtn:disabled:not(.right):not(.wrong) { color: var(--faint); }
+.qz-fb { padding: 0 16px; min-height: 0; }
+.qz-fb p { margin: 0 0 12px; }
+.qz-fb .ok { color: var(--green); font-weight: 700; }
+.qz-fb .no { color: var(--red); font-weight: 700; }
+.qz-foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.qz-foot .sp { flex: 1; }
+.twins { width: 100%; border-collapse: collapse; font-size: 13px; }
+.twins th, .twins td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.twins th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.twins td b { color: var(--bright); font-weight: 700; display: block; }
+.twins .nm { color: var(--dim); font-size: 12px; }
+.twins td:nth-child(1) { width: 29%; }
+.twins td:nth-child(2) { width: 29%; }
+.twins th:nth-child(1) { color: var(--green); }
+.twins th:nth-child(2) { color: var(--amber); }
+
+.duo { margin-top: 10px; border: 1px solid var(--line); background: var(--panel-2); }
+.duo .pl-tools { min-height: 0; }
+.tbtn.tog[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
+.duo-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.duo-p { margin: 0; min-width: 0; background: var(--bg); }
+.duo-p + .duo-p { border-left: 1px solid var(--line); }
+.duo-p figcaption { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.duo-p figcaption b { color: var(--bright); font-size: 13px; }
+.duo-p figcaption .duo-v { margin-left: auto; color: var(--bright); font-variant-numeric: tabular-nums; }
+.duo-svg { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.duo-svg text { font-family: var(--mono); }
+.duo-svg .ed { stroke: var(--edge); stroke-width: 1; opacity: .55; }
+.duo-svg .tr { stroke: var(--green); stroke-width: 3; stroke-linecap: round; }
+.duo-svg .tu { stroke: var(--amber); stroke-width: 3; stroke-linecap: round; fill: none; stroke-linejoin: round; }
+.duo-svg .wk { stroke: var(--bright); stroke-width: 1.5; stroke-dasharray: 6 5; fill: none; opacity: .75; }
+.duo-svg .ct { cursor: grab; outline: none; }
+.duo-svg .ct circle { fill: var(--panel); stroke: var(--dim); stroke-width: 2; }
+.duo-svg .ct .hit { fill: transparent; stroke: none; }
+.duo-svg .ct text { fill: var(--bright); font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.duo-svg .ct:hover circle:not(.hit), .duo-svg .ct.drag circle:not(.hit) { stroke: var(--green); }
+.duo-svg .ct:focus-visible circle:not(.hit) { stroke: var(--green); stroke-width: 3; }
+.duo-svg .ct.drag { cursor: grabbing; }
+.duo-stats { border-top: 1px solid var(--line); padding: 10px 14px 12px; font-size: 12.5px; }
+.duo-stats p { margin: 0 0 4px; max-width: none; }
+.duo-stats b { color: var(--bright); font-weight: 700; font-variant-numeric: tabular-nums; }
+.key { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+.key.k-tree { border-color: var(--green); }
+.key.k-tour { border-color: var(--amber); }
+.key.k-walk { border-top: 2px dashed var(--bright); }
+
+/* ---------- why easy */
+.hatches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.hatch { border: 1px solid var(--line); background: var(--panel-2); padding: 14px 16px 4px; min-width: 0; }
+.hatch h3 { color: var(--bright); font-size: 14px; }
+.hatch h3::before { content: counter(h) '  '; color: var(--green); }
+.hatch h3::after { content: none; }
+.hatches { counter-reset: h; }
+.hatch { counter-increment: h; }
+.hatch p { font-size: 13.5px; margin: 0 0 10px; }
+
+/* ---------- the wall */
+.wallrow { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px 40px; align-items: start; margin-top: 4px; }
+.wall { margin: 0; border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.wall-legend { list-style: none; margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--text); }
+.wall-legend li { display: flex; align-items: center; white-space: nowrap; }
+.wall-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--c); margin-right: 7px; border-radius: 1px; }
+.wall-legend .lim { color: var(--dim); }
+.wall-legend .lim i { border-top: 1.5px dashed #e05a5a; }
+.wall-plot { background: var(--bg); touch-action: pan-y; }
+.wall-plot svg { display: block; width: 100%; }
+.wall-plot text { font-family: var(--mono); }
+.wall-plot .grid line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.wall-plot .axis text { fill: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.wall-plot .zone { fill: rgba(255,92,92,.06); }
+.wall-plot .limit { stroke: #e05a5a; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.wall-plot .limit-t { fill: var(--text); font-size: 11px; }
+.wall-plot .ln { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.wall-plot .xdot { fill: var(--c); stroke: var(--bg); stroke-width: 2; }
+.wall-plot .xlab { fill: var(--bright); font-size: 11px; font-weight: 700; }
+.wall-plot .end { fill: var(--text); font-size: 11px; }
+.wall-plot .cross { stroke: var(--dim); stroke-width: 1; }
+.wall-plot .cdot { fill: var(--c); stroke: var(--bg); stroke-width: 2; }
+.wall-ctl { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.wall-ctl label { white-space: nowrap; color: var(--dim); }
+.wall-ctl output { color: var(--bright); font-weight: 700; display: inline-block; min-width: 2ch; }
+.wall-ctl input { flex: 1; min-width: 0; accent-color: var(--green); }
+.wall-read { width: 100%; border-collapse: collapse; font-size: 12.5px; border-top: 1px solid var(--line); }
+.wall-read td { padding: 5px 8px; border-bottom: 1px solid #0b2a17; white-space: nowrap; }
+.wall-read tr:last-child td { border-bottom: 0; }
+.wall-read td:first-child { padding-left: 14px; width: 1%; }
+.wall-read .nm { color: var(--text); }
+.wall-read .tm { color: var(--bright); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.wall-read .op { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+.wall-read .vd { padding-right: 14px; text-align: right; width: 1%; }
+.wall-read .vd.fits { color: var(--green); }
+.wall-read .vd.slow { color: var(--red); }
+.wall-read i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; }
+.limits { width: 100%; border-collapse: collapse; font-size: 13px; }
+.limits th, .limits td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.limits th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.limits td:first-child { color: var(--bright); white-space: nowrap; }
+.limits td:last-child { color: var(--amber); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
+.limits th:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+.limits tr.poly td:first-child { color: var(--green); }
+
+/* ---------- playbook */
+.ladder { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
+.ladder th, .ladder td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ladder th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.ladder td:first-child { color: var(--bright); }
+.ladder td:last-child { color: var(--amber); white-space: nowrap; font-size: 12.5px; }
+.pb { border-top: 1px dashed var(--line); padding-top: 4px; margin-top: 26px; }
+.pb > .art { margin-top: 14px; }
+.pb .art p, .pb .art li { font-size: 13.5px; }
+.ratios li b { color: var(--bright); }
+
+/* subset-sum stepper */
+.ss { border: 1px solid var(--line); background: var(--panel-2); margin: 6px 0 16px; }
+.ss-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.ss-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--dim); }
+.ss-form input { background: var(--bg); border: 1px solid var(--line); color: var(--bright); padding: 4px 8px; font-size: 13px; width: 13em; }
+.ss-form input[name=target] { width: 5em; }
+.ss-form input:focus { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.ss-form input[aria-invalid=true] { border-color: var(--red); }
+.ss-presets { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; font-size: 11.5px; color: var(--dim); align-items: center; }
+.ss-err { margin: 0; padding: 8px 14px; color: #ff8f8f; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+.ss-err:empty { display: none; }
+.ss-ctrl { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.ss-ctrl .count { margin-left: auto; }
+.ss .pl-say { border-top: 0; min-height: 4.2em; }
+.ss-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; padding: 4px 14px 12px; }
+.ss-cell { border: 1px solid #0f2a19; background: #060b07; color: #1b4d2e; text-align: center; font-size: 11px; line-height: 24px; font-variant-numeric: tabular-nums; transition: background-color .25s, color .25s, border-color .25s; }
+.ss-cell.on { background: #0b2615; border-color: #17603a; color: var(--bright); }
+.ss-cell.fresh { background: #241a02; border-color: var(--amber); color: var(--amber); font-weight: 700; }
+.ss-cell.tgt { outline: 2px solid var(--bright); outline-offset: -2px; }
+.ss-cell.tgt.on { background: #138a3e; color: #eafff0; border-color: var(--green); font-weight: 700; }
+.ss-legend { list-style: none; margin: 0; padding: 0 14px 10px; display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 11.5px; color: var(--dim); }
+.art .ss-legend { padding: 0 14px 10px; }
+.art .ss-legend li { padding-left: 0; margin: 0; }
+.art .ss-legend li::before { content: none; }
+.ss-legend span { display: inline-block; width: 13px; height: 13px; border: 1px solid; vertical-align: -2px; margin-right: 6px; }
+.ss-greedy { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--line); font-size: 12.5px; }
+
+/* ---------- in the room */
+.say { border-left: 3px solid var(--amber); background: var(--panel-2); padding: 12px 16px; margin: 6px 0 0; max-width: 86ch; }
+.say p { margin: 0 0 8px; }
+.say p:last-child { margin: 0; }
+.say .who { color: var(--amber); font-size: 12px; }
+.pits li b { color: var(--bright); }
+
+@media (max-width: 1020px) {
+  .shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wallrow { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .shapes, .hatches { grid-template-columns: minmax(0, 1fr); }
+  .duo-panels { grid-template-columns: minmax(0, 1fr); }
+  .duo-p + .duo-p { border-left: 0; border-top: 1px solid var(--line); }
+  .twins thead { display: none; }
+  .twins tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .twins td { display: block; width: auto !important; padding: 0; border: 0; }
+  .twins td:nth-child(3) { grid-column: 1 / -1; color: var(--text); margin-top: 6px; }
+  .twins td:nth-child(1)::before, .twins td:nth-child(2)::before { display: block; font-size: 11px; }
+  .twins td:nth-child(1)::before { content: 'polynomial'; color: var(--green); }
+  .twins td:nth-child(2)::before { content: 'NP-hard'; color: var(--amber); }
+}
+@media (max-width: 560px) {
+  .ladder thead { display: none; }
+  .ladder tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ladder td { display: block; padding: 0; border: 0; }
+  .ladder td:first-child { grid-column: 1 / -1; font-weight: 700; }
+  .ladder td:last-child { white-space: normal; text-align: right; }
+  .qz-q { font-size: 15.5px; }
+  .ss-form input { width: 100%; }
+  .ss-form label:first-child { flex: 1 1 100%; }
+  .ss-grid { padding: 4px 10px 10px; gap: 2px; }
+  .wall-read td { padding: 5px 5px; }
+  .wall-read .op { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-cell { transition: none; }
+}
+@media (hover: none) {
+  .qz-hint { visibility: hidden; }
+}
+</style>
+</head>
+<body>
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="./">P vs NP<small>// hard problems, and what to do about them</small></a>
+    <span class="sp"></span>
+    <a class="back" href="/graphs/">graph algorithms</a>
+    <a class="back" href="/">← termit.dev</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <section class="intro">
+    <h1>Hard or easy? P vs NP for interviews<span class="cur" aria-hidden="true"></span></h1>
+    <p>In an interview, an NP-hard problem never means “find a polynomial algorithm”. It means: find the parameter that is small, and exploit it. That takes two skills. The first is telling a hard problem from an easy one that looks almost the same — one changed word often moves a problem across the line. The second is reading the constraints: n ≤ 20, n ≤ 40, values up to 10<sup>4</sup> each point at a specific technique. This page covers both, with C++ for every technique, tested against brute force. The graph algorithms it leans on have their own page: <a href="/graphs/">graph algorithms, step by step</a>.</p>
+  </section>
+</div>
+
+<nav class="tabs-bar secnav" aria-label="On this page">
+  <div class="wrap">
+    <div class="tabs">
+      <a class="tab" href="#words"><b>the words</b></a>
+      <a class="tab" href="#spot"><b>spot it</b></a>
+      <a class="tab" href="#twins"><b>twins</b></a>
+      <a class="tab" href="#easy"><b>why easy</b></a>
+      <a class="tab" href="#wall"><b>the wall</b></a>
+      <a class="tab" href="#playbook"><b>playbook</b></a>
+      <a class="tab" href="#room"><b>in the room</b></a>
+      <a class="tab" href="#pitfalls"><b>pitfalls</b></a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+
+<!-- ======================================================= words -->
+<section class="np-sec" id="words" aria-labelledby="h-words">
+  <div class="ph"><h2 id="h-words">P, NP, NP-complete, NP-hard</h2></div>
+  <p class="lede">Four words, and only one fact that matters at the whiteboard: for NP-hard problems nobody knows an algorithm that is polynomial in the input size, and finding one would be the most famous result in computer science.</p>
+  <div class="art">
+    <div>
+      <dl class="defs">
+        <dt>P</dt>
+        <dd>Problems with a polynomial-time algorithm: O(n), O(n log n), O(n<sup>3</sup>)… Sorting, shortest paths, spanning trees, matching. In practice: solvable for big inputs.</dd>
+        <dt>NP</dt>
+        <dd>Yes/no problems where a “yes” can be checked quickly, given the evidence. “Is there a tour shorter than 100 km?” — show me the tour, I add it up. NP stands for <i>nondeterministic polynomial</i>, not “not polynomial”: every problem in P is in NP too.</dd>
+        <dt>NP-complete</dt>
+        <dd>The hardest problems in NP: every NP problem can be translated into each of them in polynomial time, so a fast algorithm for one would be a fast algorithm for all. SAT, Hamiltonian path, 3-coloring, subset sum.</dd>
+        <dt>NP-hard</dt>
+        <dd>At least as hard as the NP-complete problems, without having to be in NP — or even to be a yes/no question. “Find the shortest tour” is NP-hard; “is there a tour of length ≤ K?” is NP-complete. At the whiteboard the two words mean the same thing: don't hunt for a polynomial algorithm.</dd>
+      </dl>
+      <p style="margin-top:16px">Whether P = NP has been open since Stephen Cook's 1971 paper, and a proof either way is worth a $1M Clay Millennium Prize. Almost everyone believes P ≠ NP, and so does this page.</p>
+      <h3 style="margin-top:22px">reductions point one way</h3>
+      <p>To show your problem X is hard, translate a known hard problem <i>into</i> X: “if I could solve X fast, I could solve Hamiltonian path fast.” The other direction proves nothing. Translating X into SAT only shows X is no harder than SAT — sorting can be written as SAT too.</p>
+    </div>
+    <div>
+      <svg class="venn" viewBox="0 0 320 420" role="img" aria-labelledby="venn-t venn-d">
+        <title id="venn-t">How the classes fit together</title>
+        <desc id="venn-d">NP is a large region containing P. NP-hard is a region that overlaps the bottom of NP; the overlap is NP-complete. NP-hard also extends outside NP.</desc>
+        <ellipse class="r-hard" cx="160" cy="304" rx="150" ry="104"/>
+        <ellipse class="r-np" cx="160" cy="150" rx="140" ry="140"/>
+        <ellipse class="r-p" cx="160" cy="96" rx="94" ry="56"/>
+        <text class="t1" x="160" y="78">P</text>
+        <text class="t2" x="160" y="101">sorting · shortest paths</text>
+        <text class="t2" x="160" y="117">spanning trees · matching</text>
+        <text class="t1" x="160" y="171">NP</text>
+        <text class="t2" x="160" y="190">answers checkable fast</text>
+        <text class="t1" x="160" y="226" style="font-size:14px">NP-complete</text>
+        <text class="t2" x="160" y="245">SAT · 3-coloring</text>
+        <text class="t2" x="160" y="260">subset sum · Ham. path</text>
+        <text class="t1" x="160" y="328">NP-hard</text>
+        <text class="t2" x="160" y="347">find the shortest tour</text>
+        <text class="t2" x="160" y="363">the halting problem</text>
+      </svg>
+      <p class="venn-cap note">Assuming P ≠ NP. NP-complete is where NP and NP-hard overlap. If P = NP, the three regions inside NP merge into one.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= spot it -->
+<section class="np-sec" id="spot" aria-labelledby="h-spot">
+  <div class="ph"><h2 id="h-spot">Spotting a hard problem</h2></div>
+  <p class="lede">Interview problems never say NP-hard. They tell a story — teams, cookies, stickers, delivery routes — around one of six shapes. Strip the story, find the shape, then read the constraints for the way out.</p>
+  <div class="shapes">
+    <article class="shape">
+      <h3>Choose a subset that hits a sum</h3>
+      <p><span class="lbl">sounds like</span>split into two equal halves · put + or − before every number · smash stones until one is left · fill a bag without going over</p>
+      <p><span class="lbl">underneath</span>subset sum, partition, 0/1 knapsack</p>
+      <ul class="practice">
+        <li><span class="num">416</span><a href="https://leetcode.com/problems/partition-equal-subset-sum/">Partition Equal Subset Sum</a></li>
+        <li><span class="num">494</span><a href="https://leetcode.com/problems/target-sum/">Target Sum</a></li>
+        <li><span class="num">1049</span><a href="https://leetcode.com/problems/last-stone-weight-ii/">Last Stone Weight II</a></li>
+        <li><span class="num">474</span><a href="https://leetcode.com/problems/ones-and-zeroes/">Ones and Zeroes</a></li>
+        <li><span class="num">2035</span><a href="https://leetcode.com/problems/partition-array-into-two-arrays-to-minimize-sum-difference/">Partition Array Into Two Arrays to Minimize Sum Difference</a></li>
+      </ul>
+      <p><span class="lbl">way out</span>small values → <a href="#pb-sums">DP over sums</a> · n ≤ 40 → <a href="#pb-mitm">meet in the middle</a></p>
+    </article>
+    <article class="shape">
+      <h3>Visit everything exactly once</h3>
+      <p><span class="lbl">sounds like</span>visit all nodes · the shortest string containing every word · walk over every empty cell once · order items so that every neighbor pair fits · the longest path that repeats nothing</p>
+      <p><span class="lbl">underneath</span>Hamiltonian path, traveling salesman, longest simple path</p>
+      <ul class="practice">
+        <li><span class="num">847</span><a href="https://leetcode.com/problems/shortest-path-visiting-all-nodes/">Shortest Path Visiting All Nodes</a></li>
+        <li><span class="num">943</span><a href="https://leetcode.com/problems/find-the-shortest-superstring/">Find the Shortest Superstring</a></li>
+        <li><span class="num">980</span><a href="https://leetcode.com/problems/unique-paths-iii/">Unique Paths III</a></li>
+        <li><span class="num">996</span><a href="https://leetcode.com/problems/number-of-squareful-arrays/">Number of Squareful Arrays</a></li>
+        <li><span class="num">1219</span><a href="https://leetcode.com/problems/path-with-maximum-gold/">Path with Maximum Gold</a></li>
+      </ul>
+      <p><span class="lbl">way out</span>n ≤ 20 → <a href="#pb-mask">bitmask DP</a> over (visited set, last) · small grids → <a href="#pb-back">backtracking</a></p>
+    </article>
+    <article class="shape">
+      <h3>Cover everything with the fewest picks</h3>
+      <p><span class="lbl">sounds like</span>the smallest team that has every skill · the fewest stickers that spell a word · the fewest cameras, guards or stations that watch everything</p>
+      <p><span class="lbl">underneath</span>set cover, vertex cover, dominating set</p>
+      <ul class="practice">
+        <li><span class="num">1125</span><a href="https://leetcode.com/problems/smallest-sufficient-team/">Smallest Sufficient Team</a></li>
+        <li><span class="num">691</span><a href="https://leetcode.com/problems/stickers-to-spell-word/">Stickers to Spell Word</a></li>
+        <li><span class="num">968</span><a href="https://leetcode.com/problems/binary-tree-cameras/">Binary Tree Cameras</a> <span class="why">— on a tree, so easy</span></li>
+      </ul>
+      <p><span class="lbl">way out</span>few things to cover (≤ 16 skills) → <a href="#pb-mask">bitmask DP</a> over what is covered · a tree → <a href="#pb-tree">tree DP</a> · huge → <a href="#pb-approx">greedy, ln n</a></p>
+    </article>
+    <article class="shape">
+      <h3>Split items into k groups</h3>
+      <p><span class="lbl">sounds like</span>matchsticks into a square · jobs to k workers, busiest one done first · the fewest work sessions · cookies to children as fairly as possible</p>
+      <p><span class="lbl">underneath</span>bin packing, multiway partition, makespan scheduling</p>
+      <ul class="practice">
+        <li><span class="num">698</span><a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">Partition to K Equal Sum Subsets</a></li>
+        <li><span class="num">473</span><a href="https://leetcode.com/problems/matchsticks-to-square/">Matchsticks to Square</a></li>
+        <li><span class="num">1723</span><a href="https://leetcode.com/problems/find-minimum-time-to-finish-all-jobs/">Find Minimum Time to Finish All Jobs</a></li>
+        <li><span class="num">1986</span><a href="https://leetcode.com/problems/minimum-number-of-work-sessions-to-finish-the-tasks/">Minimum Number of Work Sessions to Finish the Tasks</a></li>
+        <li><span class="num">2305</span><a href="https://leetcode.com/problems/fair-distribution-of-cookies/">Fair Distribution of Cookies</a></li>
+      </ul>
+      <p><span class="lbl">way out</span><a href="#pb-back">backtracking that prunes</a> · <a href="#pb-groups">DP over submasks</a>, 3<sup>n</sup></p>
+    </article>
+    <article class="shape">
+      <h3>Pick things that don't conflict</h3>
+      <p><span class="lbl">sounds like</span>seat students so nobody can copy · rob houses that aren't neighbors · the biggest group where everyone knows everyone · exam slots so nobody has two at once</p>
+      <p><span class="lbl">underneath</span>independent set, clique, graph coloring</p>
+      <ul class="practice">
+        <li><span class="num">1349</span><a href="https://leetcode.com/problems/maximum-students-taking-exam/">Maximum Students Taking Exam</a> <span class="why">— 8 columns: a row is a bitmask</span></li>
+        <li><span class="num">337</span><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a> <span class="why">— on a tree, so easy</span></li>
+        <li><span class="num">1042</span><a href="https://leetcode.com/problems/flower-planting-with-no-adjacent/">Flower Planting With No Adjacent</a> <span class="why">— degree ≤ 3, so greedy works</span></li>
+      </ul>
+      <p><span class="lbl">way out</span>narrow grid → row-by-row <a href="#pb-mask">bitmask DP</a> · a tree → <a href="#pb-tree">tree DP</a> · intervals → greedy</p>
+    </article>
+    <article class="shape">
+      <h3>Satisfy every constraint</h3>
+      <p><span class="lbl">sounds like</span>fill in the Sudoku · place N queens · assign values so every rule holds</p>
+      <p><span class="lbl">underneath</span>SAT, exact cover, constraint satisfaction</p>
+      <ul class="practice">
+        <li><span class="num">37</span><a href="https://leetcode.com/problems/sudoku-solver/">Sudoku Solver</a></li>
+        <li><span class="num">51</span><a href="https://leetcode.com/problems/n-queens/">N-Queens</a></li>
+        <li><span class="num">52</span><a href="https://leetcode.com/problems/n-queens-ii/">N-Queens II</a></li>
+      </ul>
+      <p><span class="lbl">way out</span><a href="#pb-back">backtracking</a>: fill the most constrained spot first, check every rule before recursing. A 9×9 board is small; the general n<sup>2</sup>×n<sup>2</sup> Sudoku is NP-complete.</p>
+    </article>
+  </div>
+  <div class="callout">
+    <p><b>The 20-second test.</b> Before you say NP-hard, write down the state a DP would need and count how many values it can take. Positions, prefixes, pairs (i, j), a node plus a flag: polynomially many, so the problem is probably in P. “Which items have I used so far”: 2<sup>n</sup> values — hard territory, and the hunt for a small parameter begins.</p>
+  </div>
+</section>
+
+<!-- ======================================================= twins -->
+<section class="np-sec" id="twins" aria-labelledby="h-twins">
+  <div class="ph"><h2 id="h-twins">Twins: one word moves the line</h2></div>
+  <p class="lede">Most hard problems have an easy twin: edge instead of node, two instead of three, contiguous instead of any. Calling an easy problem NP-hard looks worse in an interview than the reverse, so it pays to know the pairs. Test yourself, then check the table.</p>
+
+  <div class="quiz js-only" id="quiz" aria-label="Quiz: polynomial or NP-hard?">
+    <div class="qz-head"><span class="qz-n"></span><span class="qz-score"></span></div>
+    <p class="qz-q" aria-live="polite"></p>
+    <div class="qz-btns" role="group" aria-label="Your answer">
+      <button class="tbtn" type="button" data-v="p">polynomial (P)</button>
+      <button class="tbtn" type="button" data-v="h">NP-hard</button>
+    </div>
+    <div class="qz-fb" aria-live="polite"></div>
+    <div class="qz-foot"><span class="hint qz-hint">pick one; press P or H on the keyboard</span><span class="sp"></span><button class="tbtn qz-next" type="button" hidden>next →</button></div>
+  </div>
+
+  <table class="twins" id="twin-table">
+    <thead><tr><th scope="col">polynomial</th><th scope="col">NP-hard</th><th scope="col">what changes</th></tr></thead>
+    <tbody>
+      <tr><td><b>Use every edge exactly once</b><span class="nm">Euler path · <a href="/graphs/#euler">step by step</a></span></td><td><b>Visit every node exactly once</b><span class="nm">Hamiltonian path</span></td><td>Degrees, plus one connectivity check, settle Euler. Whether a partial Hamiltonian path can still be finished depends on the whole set of nodes it has used.</td></tr>
+      <tr><td><b>Connect every city as cheaply as possible</b><span class="nm">minimum spanning tree · <a href="/graphs/#kruskal">step by step</a></span></td><td><b>Visit every city and come back, as cheaply as possible</b><span class="nm">traveling salesman</span></td><td>Choosing edges versus choosing an order. The cut property lets greedy commit to an edge; nothing lets you commit to one leg of a tour.</td></tr>
+      <tr><td><b>Connect every city</b><span class="nm">minimum spanning tree</span></td><td><b>Connect only the marked cities, through any of the others</b><span class="nm">Steiner tree</span></td><td>Which unmarked cities to route through is a subset choice.</td></tr>
+      <tr><td><b>Color the nodes with 2 colors so no edge joins two of the same</b><span class="nm">bipartite check · <a href="/graphs/#bfs">BFS</a></span></td><td><b>The same with 3 colors</b><span class="nm">3-coloring</span></td><td>With two colors every choice is forced by a neighbor. With three, choices stay open and interact across the graph.</td></tr>
+      <tr><td><b>Shortest path between two nodes, no negative cycles</b><span class="nm"><a href="/graphs/#dijkstra">Dijkstra</a>, <a href="/graphs/#bellman">Bellman–Ford</a></span></td><td><b>Longest path that repeats no node</b><span class="nm">longest simple path</span></td><td>A shortest path never wants to revisit a node, so “no repeats” comes free. A longest one always would, so it becomes a global constraint.</td></tr>
+      <tr><td><b>Longest path in a graph with no cycles</b><span class="nm">DAG · <a href="/graphs/#topo">topological order</a> + DP</span></td><td><b>Longest path in a graph with cycles</b><span class="nm">longest simple path</span></td><td>The topological order gives the DP an order to fill in. Cycles take it away.</td></tr>
+      <tr><td><b>Pair workers with jobs they can do, as many pairs as possible</b><span class="nm">bipartite matching</span></td><td><b>Group workers, jobs and machines into compatible triples</b><span class="nm">3-dimensional matching</span></td><td>An augmenting path improves a matching one pair at a time. Triples have no such move.</td></tr>
+      <tr><td><b>Fewest edges that touch every node</b><span class="nm">edge cover</span></td><td><b>Fewest nodes that touch every edge</b><span class="nm">vertex cover</span></td><td>Edge cover = n − maximum matching. Vertex cover has no such formula, except in bipartite graphs, where König's theorem makes it a matching too.</td></tr>
+      <tr><td><b>Most intervals with no two overlapping</b><span class="nm">interval scheduling</span></td><td><b>Most nodes with no edge between any two</b><span class="nm">maximum independent set</span></td><td>On a line, the interval that ends first is always a safe pick. A general graph has no such order.</td></tr>
+      <tr><td><b>Fewest rooms for a set of meetings</b><span class="nm">coloring intervals</span></td><td><b>Fewest colors for any graph</b><span class="nm">chromatic number</span></td><td>For intervals the answer is the largest overlap at a single moment, found by one sweep.</td></tr>
+      <tr><td><b>Split an array into two contiguous parts with equal sums</b><span class="nm">prefix sums</span></td><td><b>Split it into two subsets with equal sums</b><span class="nm">partition</span></td><td>Contiguous: n − 1 places to cut. Subsets: 2<sup>n</sup> ways to choose.</td></tr>
+      <tr><td><b>Fill a bag when items can be cut into pieces</b><span class="nm">fractional knapsack</span></td><td><b>Fill a bag with whole items</b><span class="nm">0/1 knapsack</span></td><td>Cutting lets greedy go by value per weight. Whole items need a DP over capacity, which is only pseudo-polynomial.</td></tr>
+      <tr><td><b>Unit-time jobs with deadlines and profits, most profit</b><span class="nm">greedy + <a href="/graphs/#dsu">union-find</a></span></td><td><b>Jobs of any length with deadlines and weights, least weight late</b><span class="nm">weighted late jobs</span></td><td>Equal lengths make jobs interchangeable, so greedy by profit is safe (a matroid). Different lengths turn it into knapsack.</td></tr>
+      <tr><td><b>Satisfy clauses of two literals each, like (a or not b)</b><span class="nm">2-SAT</span></td><td><b>Satisfy clauses of three literals each</b><span class="nm">3-SAT</span></td><td>A two-literal clause is two implications; strongly connected components of the implication graph decide it.</td></tr>
+      <tr><td><b>Drive down every street, as short as possible</b><span class="nm">Chinese postman</span></td><td><b>Stop at every house, as short as possible</b><span class="nm">traveling salesman</span></td><td>Streets are edges again: Euler's degree test, plus a matching that pairs up the odd-degree corners.</td></tr>
+      <tr><td><b>Optimize a linear objective over real numbers</b><span class="nm">linear programming</span></td><td><b>The same, with whole numbers only</b><span class="nm">integer linear programming</span></td><td>Real solutions form one convex region, where a local optimum is global. Requiring integers breaks it into separate points.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:34px">same cities, two questions</h3>
+  <p>Drag the cities. On the left, the cheapest network that connects them all: Kruskal and Prim decide one edge at a time, on its own merits, so this scales to millions of cities. On the right, the cheapest round trip, found with the 2<sup>n</sup>·n<sup>2</sup> DP from the <a href="#pb-mask">playbook</a> — which is why this demo stops at 12 cities. The dashed tour walks around the tree and skips cities it has seen. It is never longer than twice the tree, and the tree is never longer than the best tour (remove one leg of a tour and you have a spanning tree), so the walk is within 2× of optimal.</p>
+  <div class="duo js-only" id="duo">
+    <div class="pl-tools">
+      <button class="tbtn" type="button" data-a="less">− city</button>
+      <button class="tbtn" type="button" data-a="more">+ city</button>
+      <button class="tbtn" type="button" data-a="shuffle">new map</button>
+      <button class="tbtn tog" type="button" data-a="walk" aria-pressed="true">tree walk</button>
+      <span class="hint">drag a city, or focus it and use the arrow keys</span>
+    </div>
+    <div class="duo-panels">
+      <figure class="duo-p"><figcaption><b>connect them all</b><span>spanning tree</span><span class="duo-v" data-k="tree"></span></figcaption><svg class="duo-svg" data-k="tree" role="group" aria-label="Cities and their minimum spanning tree"></svg></figure>
+      <figure class="duo-p"><figcaption><b>visit them all, come back</b><span>shortest tour</span><span class="duo-v" data-k="tour"></span></figcaption><svg class="duo-svg" data-k="tour" role="group" aria-label="Cities and the shortest round trip"></svg></figure>
+    </div>
+    <div class="duo-stats" aria-live="polite"></div>
+  </div>
+  <p class="note" style="margin-top:10px">At 60 cities, Kruskal sorts 1,770 edges. There are 6.9 × 10<sup>79</sup> different round trips, and even the DP needs 4.2 × 10<sup>21</sup> steps.</p>
+</section>
+
+<!-- ======================================================= why easy -->
+<section class="np-sec" id="easy" aria-labelledby="h-easy">
+  <div class="ph"><h2 id="h-easy">Why the easy twins are easy</h2></div>
+  <p class="lede">Every polynomial problem in the table escapes through one of four hatches. Before calling a problem hard, look for each of them. If none is there, it probably is hard.</p>
+  <div class="hatches">
+    <article class="hatch">
+      <h3>An order to fill the DP in</h3>
+      <p>A DP needs each subproblem finished before it is used. A <a href="/graphs/#topo">topological order</a> provides that in a DAG; so do children-before-parents in a tree, left-to-right along a timeline, and positions in a string. Cycles take the order away, which is exactly why longest path is easy in a DAG and hard in general.</p>
+      <p class="note">LC 329 Longest Increasing Path in a Matrix · 337 House Robber III · 139 Word Break · 1235 Maximum Profit in Job Scheduling</p>
+    </article>
+    <article class="hatch">
+      <h3>No real choice</h3>
+      <p>When every decision is forced by an earlier one, there is nothing to search. With two colors, one node's color fixes its neighbors', and theirs, all the way out: a <a href="/graphs/#bfs">BFS</a>. In 2-SAT every clause is a pair of implications. With three colors, the choices stay open, and they interact.</p>
+      <p class="note">LC 785 Is Graph Bipartite? · 886 Possible Bipartition</p>
+    </article>
+    <article class="hatch">
+      <h3>A swap argument lets greedy commit</h3>
+      <p>If any optimal answer can be rearranged to include the greedy choice without getting worse, greedy is safe. That is the cut property for spanning trees (<a href="/graphs/#kruskal">Kruskal</a>, <a href="/graphs/#prim">Prim</a>), closest-first for <a href="/graphs/#dijkstra">Dijkstra</a> with weights ≥ 0, and earliest-ending interval first. Try the same swap on TSP or 0/1 knapsack and it fails — and so does greedy.</p>
+      <p class="note">LC 435 Non-overlapping Intervals · 1584 Min Cost to Connect All Points · 630 Course Schedule III</p>
+    </article>
+    <article class="hatch">
+      <h3>Augmenting paths</h3>
+      <p>Matching and flow improve one step at a time: while an improving path exists, take it; when none is left, the answer is optimal (Berge's theorem for matchings, max-flow = min-cut for flows). That covers pairing workers with jobs, minimum cuts, and edge cover. Triples have no improving paths.</p>
+      <p class="note">LC 1820 Maximum Number of Accepted Invitations · 1066 Campus Bikes II (small n: bitmask DP is expected)</p>
+    </article>
+  </div>
+  <p style="margin-top:16px">The hard side has none of the four. You are choosing a subset or an order, and every choice constrains every other one.</p>
+</section>
+
+<!-- ======================================================= the wall -->
+<section class="np-sec" id="wall" aria-labelledby="h-wall">
+  <div class="ph"><h2 id="h-wall">The wall: why n tells you the technique</h2></div>
+  <p class="lede">A judge runs roughly 10<sup>8</sup> simple C++ operations a second. Polynomial curves stay far under that line for any n you will be given; exponential ones hit it at a definite n — and that n is the constraint printed in the problem. n ≤ 20 means 2<sup>n</sup> is expected. n ≤ 40 means 2<sup>n/2</sup>, done twice: meet in the middle.</p>
+  <div class="wallrow">
+    <figure class="wall js-only" id="wall-chart" aria-label="Operations against n">
+      <ul class="wall-legend" aria-label="Growth rates"></ul>
+      <div class="wall-plot"></div>
+      <div class="wall-ctl"><label for="wall-n">n = <output id="wall-nv" for="wall-n">20</output></label><input id="wall-n" type="range" min="1" max="50" value="20"></div>
+      <table class="wall-read" aria-live="polite" aria-label="Running time at the chosen n"><tbody></tbody></table>
+    </figure>
+    <div>
+      <table class="limits">
+        <caption class="sr">The largest n that fits in about a second</caption>
+        <thead><tr><th scope="col">growth</th><th scope="col">typical use</th><th scope="col">max n in 1 s</th></tr></thead>
+        <tbody>
+          <tr class="poly"><td>n log n</td><td>sorting, heaps, Dijkstra</td><td>≈ 4.5 million</td></tr>
+          <tr class="poly"><td>n<sup>2</sup></td><td>DP over pairs (i, j)</td><td>10,000</td></tr>
+          <tr class="poly"><td>n<sup>3</sup></td><td>Floyd–Warshall, interval DP</td><td>≈ 460</td></tr>
+          <tr><td>2<sup>n/2</sup>·n</td><td>meet in the middle</td><td>≈ 42</td></tr>
+          <tr><td>2<sup>n</sup></td><td>every subset</td><td>≈ 26</td></tr>
+          <tr><td>2<sup>n</sup>·n</td><td>bitmask DP, one item per step</td><td>≈ 22</td></tr>
+          <tr><td>2<sup>n</sup>·n<sup>2</sup></td><td>bitmask DP with a last node: TSP</td><td>≈ 18</td></tr>
+          <tr><td>3<sup>n</sup></td><td>DP over submasks</td><td>≈ 16</td></tr>
+          <tr><td>n!</td><td>every order</td><td>≈ 11</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:12px">10<sup>8</sup> a second is a rule of thumb, good to a factor of 3 or so: tight loops over arrays and bits run faster, hash maps and allocations slower. Setters leave room, so expect n ≤ 20 for 2<sup>n</sup>·n and n ≤ 12–16 for 2<sup>n</sup>·n<sup>2</sup> or 3<sup>n</sup>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= playbook -->
+<section class="np-sec" id="playbook" aria-labelledby="h-playbook">
+  <div class="ph"><h2 id="h-playbook">The playbook: let the constraints pick</h2></div>
+  <p class="lede">Once you have said “this is NP-hard”, the next sentence names the small parameter. Ask for the constraints before anything else: they are the setter's hint.</p>
+  <table class="ladder">
+    <thead><tr><th scope="col">what is small</th><th scope="col">reach for</th><th scope="col">cost</th></tr></thead>
+    <tbody>
+      <tr><td>n ≤ 10 or 11</td><td>try every order: <code>next_permutation</code></td><td>O(n!·n)</td></tr>
+      <tr><td>n ≤ 20</td><td><a href="#pb-mask">bitmask DP over subsets</a></td><td>O(2<sup>n</sup>·n) to O(2<sup>n</sup>·n<sup>2</sup>)</td></tr>
+      <tr><td>n ≤ 15, split into groups</td><td><a href="#pb-groups">DP over submasks</a></td><td>O(k·3<sup>n</sup>)</td></tr>
+      <tr><td>n ≤ 40</td><td><a href="#pb-mitm">meet in the middle</a></td><td>O(2<sup>n/2</sup>·n)</td></tr>
+      <tr><td>the values: sums up to ~10<sup>6</sup></td><td><a href="#pb-sums">DP over sums</a></td><td>O(n·S)</td></tr>
+      <tr><td>the answer k</td><td><a href="#pb-k">branch on a forced choice</a></td><td>O(2<sup>k</sup>·E)</td></tr>
+      <tr><td>nothing, but any valid answer will do</td><td><a href="#pb-back">backtracking that prunes</a></td><td>exponential, often fast</td></tr>
+      <tr><td>the structure: tree, DAG, intervals, bipartite</td><td><a href="#pb-tree">the special case's algorithm</a></td><td>polynomial</td></tr>
+      <tr><td>nothing, and n is huge</td><td><a href="#pb-approx">an approximation with a known ratio</a></td><td>polynomial</td></tr>
+    </tbody>
+  </table>
+
+  <section class="pb" id="pb-mask" aria-labelledby="h-pb-mask">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-mask">n ≤ 20: bitmask DP</h3>
+        <p>Brute force tries all n! orders. But to extend a partial tour you only need to know which cities it has visited and where it stands now — not the order it took. So the state is (mask, last): 2<sup>n</sup>·n states, n ways out of each, O(2<sup>n</sup>·n<sup>2</sup>) in total. At n = 15 that is 7.4·10<sup>6</sup> steps instead of 1.3·10<sup>12</sup>.</p>
+        <ul>
+          <li><code>mask &gt;&gt; i &amp; 1</code> asks whether i is in the set, <code>mask | 1 &lt;&lt; i</code> adds it, <code>__builtin_popcount(mask)</code> counts it.</li>
+          <li>Go through the masks in increasing order: adding an element makes the number bigger, so every state a mask is built from is already done.</li>
+          <li>Memory is 2<sup>n</sup>·n entries: 21 million at n = 20, 168 MB as <code>long long</code>. Use <code>int</code> when the distances allow.</li>
+          <li>When the set's size says where you are, drop “last”: matching n items to n slots (LC 1879, 1066) needs only <code>dp[mask]</code>, O(2<sup>n</sup>·n).</li>
+          <li>With unit-length edges, the same state in a BFS queue gives LC 847: BFS over (node, mask).</li>
+        </ul>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">847</span><a href="https://leetcode.com/problems/shortest-path-visiting-all-nodes/">Shortest Path Visiting All Nodes</a> <span class="why">— BFS over (node, mask)</span></li>
+          <li><span class="num">943</span><a href="https://leetcode.com/problems/find-the-shortest-superstring/">Find the Shortest Superstring</a> <span class="why">— TSP on overlaps</span></li>
+          <li><span class="num">1879</span><a href="https://leetcode.com/problems/minimum-xor-sum-of-two-arrays/">Minimum XOR Sum of Two Arrays</a> <span class="why">— assignment, dp[mask]</span></li>
+          <li><span class="num">526</span><a href="https://leetcode.com/problems/beautiful-arrangement/">Beautiful Arrangement</a> <span class="why">— count orders, dp[mask]</span></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-tsp" data-out="out-tsp" data-name="tsp.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-groups" aria-labelledby="h-pb-groups">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-groups">Groups: DP over submasks</h3>
+        <p>When the answer splits the items into groups — workers, sessions, children — let <code>dp[mask]</code> be the best answer for exactly the items in mask, and let the newest group take any submask of it. The loop <code>for (sub = mask; sub; sub = (sub - 1) &amp; mask)</code> visits every nonempty submask exactly once.</p>
+        <p>Summed over all masks that is 3<sup>n</sup>, not 4<sup>n</sup>: each item is either in sub, in mask but not in sub, or outside mask. With k groups the program below costs O(k·3<sup>n</sup>), fine up to n ≈ 15 (3<sup>15</sup> = 1.4·10<sup>7</sup>).</p>
+        <p>Precompute what each group costs (<code>load[mask]</code>) once, in O(2<sup>n</sup>), by peeling off the lowest set bit.</p>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">1723</span><a href="https://leetcode.com/problems/find-minimum-time-to-finish-all-jobs/">Find Minimum Time to Finish All Jobs</a> <span class="why">— the program</span></li>
+          <li><span class="num">1986</span><a href="https://leetcode.com/problems/minimum-number-of-work-sessions-to-finish-the-tasks/">Minimum Number of Work Sessions to Finish the Tasks</a></li>
+          <li><span class="num">2305</span><a href="https://leetcode.com/problems/fair-distribution-of-cookies/">Fair Distribution of Cookies</a></li>
+          <li><span class="num">1494</span><a href="https://leetcode.com/problems/parallel-courses-ii/">Parallel Courses II</a></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-groups" data-out="out-groups" data-name="groups.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-mitm" aria-labelledby="h-pb-mitm">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-mitm">n ≤ 40: meet in the middle</h3>
+        <p>2<sup>40</sup> ≈ 10<sup>12</sup> subsets is far too many; 2 × 2<sup>20</sup> ≈ 2·10<sup>6</sup> is not. Split the items into two halves and list every subset sum of each. A subset of everything is a subset of the left half plus a subset of the right, so sort one list, and for each sum x in the other, binary-search the partner closest to goal − x. O(2<sup>n/2</sup>·n) time, O(2<sup>n/2</sup>) memory.</p>
+        <p>It works whenever an answer splits into two independent halves that combine through a sort or a hash map: sums, XORs, counts of ways.</p>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">1755</span><a href="https://leetcode.com/problems/closest-subsequence-sum/">Closest Subsequence Sum</a> <span class="why">— the program</span></li>
+          <li><span class="num">2035</span><a href="https://leetcode.com/problems/partition-array-into-two-arrays-to-minimize-sum-difference/">Partition Array Into Two Arrays to Minimize Sum Difference</a> <span class="why">— halves, grouped by size</span></li>
+          <li><span class="num">805</span><a href="https://leetcode.com/problems/split-array-with-same-average/">Split Array With Same Average</a></li>
+          <li><span class="num">956</span><a href="https://leetcode.com/problems/tallest-billboard/">Tallest Billboard</a></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-mitm" data-out="out-mitm" data-name="mitm.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-sums" aria-labelledby="h-pb-sums">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-sums">Small values: DP over sums</h3>
+        <p>Subset sum is NP-complete, yet O(n·S) solves it, where S is the target. No contradiction: S is a number written in about log<sub>2</sub> S bits, so n·S is exponential in the length of the input. Algorithms like this are called pseudo-polynomial, and only <i>weakly</i> NP-hard problems have them — the knapsack family. TSP, bin packing and 3-partition are <i>strongly</i> NP-hard: no DP over numbers helps. Say this sentence in the interview; it is the difference between “I memorized a DP” and “I know why it works”.</p>
+        <p>With a bitset each item costs one shift and one OR over S bits. Step through it:</p>
+        <div class="ss js-only" id="ss">
+          <form class="ss-form" novalidate>
+            <label for="ss-items">numbers (1–50, at most 10, total ≤ 100)<input id="ss-items" name="items" value="1 5 11 5" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="ss-err"></label>
+            <label for="ss-target">target<input id="ss-target" name="target" value="11" inputmode="numeric" autocomplete="off" aria-describedby="ss-err"></label>
+            <button class="tbtn" type="submit">run</button>
+            <span class="ss-presets">try:
+              <button class="tbtn" type="button" data-p="1 5 11 5|11">LC 416</button>
+              <button class="tbtn" type="button" data-p="6 5 5|10">greedy trap</button>
+              <button class="tbtn" type="button" data-p="2 4 6 8|7">no way</button>
+            </span>
+          </form>
+          <p class="ss-err" id="ss-err" role="alert"></p>
+          <div class="ss-ctrl">
+            <button class="btn" type="button" data-a="first" aria-label="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L8.6 12z"/></svg></button>
+            <button class="btn" type="button" data-a="prev" aria-label="Previous item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6v12L7.5 12z"/></svg></button>
+            <button class="btn" type="button" data-a="next" aria-label="Next item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12l8.5-6z"/></svg></button>
+            <button class="btn" type="button" data-a="last" aria-label="Jump to the end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10.4-7zM16.4 5H19v14h-2.6z"/></svg></button>
+            <span class="count"></span>
+          </div>
+          <p class="pl-say" aria-live="polite"></p>
+          <div class="ss-grid" role="img" aria-label="Which sums are reachable"></div>
+          <ul class="ss-legend"><li><span style="background:#0b2615;border-color:#17603a"></span>reachable</li><li><span style="background:#241a02;border-color:var(--amber)"></span>new this step</li><li><span style="outline:2px solid var(--bright);outline-offset:-2px;border-color:#0f2a19"></span>target</li></ul>
+          <p class="ss-greedy"></p>
+        </div>
+        <ul>
+          <li>The 0/1 knapsack loop runs capacity downward, so each item is used at most once. Upward allows unlimited copies: that is coin change (LC 322).</li>
+          <li>Two budgets, like the counts of 0s and 1s in LC 474, give <code>dp[i][j]</code>. Still pseudo-polynomial.</li>
+          <li>Negative numbers (LC 494): shift every sum by the total so the indexes stay ≥ 0.</li>
+        </ul>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">416</span><a href="https://leetcode.com/problems/partition-equal-subset-sum/">Partition Equal Subset Sum</a> <span class="why">— the program</span></li>
+          <li><span class="num">494</span><a href="https://leetcode.com/problems/target-sum/">Target Sum</a></li>
+          <li><span class="num">1049</span><a href="https://leetcode.com/problems/last-stone-weight-ii/">Last Stone Weight II</a> <span class="why">— partition in disguise</span></li>
+          <li><span class="num">474</span><a href="https://leetcode.com/problems/ones-and-zeroes/">Ones and Zeroes</a></li>
+          <li><span class="num">322</span><a href="https://leetcode.com/problems/coin-change/">Coin Change</a> <span class="why">— unlimited copies</span></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-subset" data-out="out-subset" data-name="subset.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-k" aria-labelledby="h-pb-k">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-k">Small answer: branch on what is forced</h3>
+        <p>If the question is whether at most k picks suffice, and k is small, look for something that forces a choice. Every uncovered edge needs one of its two ends in a vertex cover, so branch on both: the search tree is at most k deep with at most 2<sup>k</sup> leaves.</p>
+        <p>O(2<sup>k</sup>·E) is exponential in k only: k = 10 with 100,000 edges is about 10<sup>8</sup> steps, while trying every set of 10 nodes out of 10,000 would take about 10<sup>33</sup>. Problems like this are called <i>fixed-parameter tractable</i>. Interviews rarely ask for one by name, but the idea — put the exponential cost on the parameter that is small — is exactly what the interviewer is listening for.</p>
+      </div>
+      <div><div class="snip" data-src="src-vcover" data-out="out-vcover" data-name="vcover.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-back" aria-labelledby="h-pb-back">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-back">Nothing small: backtracking that prunes</h3>
+        <p>When no parameter is small but any valid answer will do, search — and spend the effort on cutting branches early. The grade is in the pruning:</p>
+        <ul>
+          <li><b class="k">Most constrained first.</b> Big numbers first; the Sudoku cell with the fewest options first. Dead ends then show up near the root, where cutting them saves the most.</li>
+          <li><b class="k">Check before recursing.</b> Remaining capacity, whether the remaining sum can still reach the target.</li>
+          <li><b class="k">Break symmetry.</b> Equal values at the same depth, or two groups with the same load, lead to mirror-image searches. Try one of them.</li>
+          <li><b class="k">Branch and bound when optimizing.</b> Keep the best answer so far and an optimistic bound for the branch (fractional knapsack makes a good one); cut when the bound can't beat the best.</li>
+          <li><b class="k">Memoize when states repeat.</b> A set of failed masks turns this search into the bitmask DP above. Saying so out loud is a good moment in an interview.</li>
+        </ul>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">698</span><a href="https://leetcode.com/problems/partition-to-k-equal-sum-subsets/">Partition to K Equal Sum Subsets</a> <span class="why">— the program</span></li>
+          <li><span class="num">473</span><a href="https://leetcode.com/problems/matchsticks-to-square/">Matchsticks to Square</a> <span class="why">— k = 4</span></li>
+          <li><span class="num">37</span><a href="https://leetcode.com/problems/sudoku-solver/">Sudoku Solver</a></li>
+          <li><span class="num">51</span><a href="https://leetcode.com/problems/n-queens/">N-Queens</a></li>
+          <li><span class="num">1219</span><a href="https://leetcode.com/problems/path-with-maximum-gold/">Path with Maximum Gold</a> <span class="why">— longest simple path, small grid</span></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-kpart" data-out="out-kpart" data-name="kpart.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-tree" aria-labelledby="h-pb-tree">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-tree">Structure: the polynomial special case</h3>
+        <p>Many NP-hard graph problems are easy on special graphs, so check whether the input really is a general graph. Independent set, vertex cover and dominating set are linear on trees: finish the children before the parent and keep two answers per node, with it and without it.</p>
+        <p>Likewise longest path is linear in a DAG (<a href="/graphs/#topo">topological order</a>), coloring intervals takes one sweep, and in a bipartite graph the smallest vertex cover is as big as the largest matching.</p>
+        <h3 style="margin-top:18px">practice</h3>
+        <ul class="practice">
+          <li><span class="num">337</span><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a> <span class="why">— the program</span></li>
+          <li><span class="num">968</span><a href="https://leetcode.com/problems/binary-tree-cameras/">Binary Tree Cameras</a> <span class="why">— dominating set, three states</span></li>
+          <li><span class="num">329</span><a href="https://leetcode.com/problems/longest-increasing-path-in-a-matrix/">Longest Increasing Path in a Matrix</a> <span class="why">— a hidden DAG</span></li>
+          <li><span class="num">1235</span><a href="https://leetcode.com/problems/maximum-profit-in-job-scheduling/">Maximum Profit in Job Scheduling</a> <span class="why">— intervals</span></li>
+          <li><span class="num">886</span><a href="https://leetcode.com/problems/possible-bipartition/">Possible Bipartition</a> <span class="why">— two colors</span></li>
+        </ul>
+      </div>
+      <div><div class="snip" data-src="src-treedp" data-out="out-treedp" data-name="treedp.cpp"></div></div>
+    </div>
+  </section>
+
+  <section class="pb" id="pb-approx" aria-labelledby="h-pb-approx">
+    <div class="art">
+      <div>
+        <h3 id="h-pb-approx">n is huge: approximate, and say the ratio</h3>
+        <p>With n = 10<sup>5</sup> and no structure, exact is off the table. Say so, then offer an algorithm with a proven ratio. Knowing a few by heart is a senior signal:</p>
+        <ul class="ratios">
+          <li><b>Vertex cover:</b> both ends of a maximal matching — at most 2× optimal.</li>
+          <li><b>Set cover:</b> greedy, most new elements first — at most H(n) ≈ ln n times optimal.</li>
+          <li><b>TSP with the triangle inequality:</b> walk around the spanning tree — at most 2× (the <a href="#twins">demo above</a>); Christofides — 1.5×.</li>
+          <li><b>Bin packing:</b> first-fit decreasing — about 11/9 of optimal.</li>
+          <li><b>Makespan on m machines:</b> longest job first, to the least loaded machine — at most 4/3×.</li>
+          <li><b>0/1 knapsack:</b> the better of greedy by value per weight and the best single item — at least half of optimal; scaling the values down gets within any 1 + ε.</li>
+        </ul>
+        <p>No guarantee needed? Local search, simulated annealing and random restarts are the practical fallback.</p>
+      </div>
+      <div><div class="snip" data-src="src-approx" data-out="out-approx" data-name="approx.cpp"></div></div>
+    </div>
+  </section>
+</section>
+
+<!-- ======================================================= in the room -->
+<section class="np-sec" id="room" aria-labelledby="h-room">
+  <div class="ph"><h2 id="h-room">In the room</h2></div>
+  <p class="lede">The order to say things in, so the interviewer hears the reasoning and not only the code.</p>
+  <div class="art">
+    <div>
+      <ol>
+        <li><b class="k">Ask for every size:</b> n, the range of the values, exact or approximate, one answer or all of them or how many.</li>
+        <li><b class="k">Name the hardness in one sentence, then look for a way out.</b> “This is subset sum in disguise, so I won't look for a polynomial exact algorithm — unless the values are small.”</li>
+        <li><b class="k">Point at the small parameter, pick the technique, and say the complexity before writing code:</b> “2<sup>n</sup>·n<sup>2</sup> with n = 16 is about 1.7·10<sup>7</sup>.”</li>
+        <li><b class="k">Write it in the order brute force → memoize → prune.</b> A correct 2<sup>n</sup> beats a broken clever greedy.</li>
+        <li><b class="k">Close with the cliff:</b> “If n grew to 10<sup>5</sup>, I'd switch to a greedy with a known ratio, or local search.” It shows you know where the approach stops working.</li>
+      </ol>
+    </div>
+    <div>
+      <div class="say">
+        <p class="who">LC 1723, k workers, n ≤ 12 jobs — out loud:</p>
+        <p>“Splitting jobs between workers to minimize the busiest one is makespan scheduling, which is NP-hard, so I won't look for a polynomial exact solution.</p>
+        <p>n is at most 12, so a set of jobs fits in a bitmask. I'll precompute the total time of every subset, then go worker by worker: dp[mask] is the best finishing time when the workers so far have exactly the jobs in mask, and the next worker takes some submask. That's O(k·3<sup>n</sup>), about 6·10<sup>6</sup> for n = 12.</p>
+        <p>If n were 10<sup>5</sup>, I'd sort the jobs from longest to shortest and give each to the least loaded worker: within 4/3 of optimal.”</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= pitfalls -->
+<section class="np-sec" id="pitfalls" aria-labelledby="h-pitfalls">
+  <div class="ph"><h2 id="h-pitfalls">Pitfalls</h2></div>
+  <div class="art">
+    <div>
+      <ul class="pits">
+        <li><b>Greedy on a 0/1 problem.</b> Numbers {6, 5, 5}, target 10: largest first takes 6 and is stuck, while 5 + 5 works. Keep a counterexample ready, because the interviewer will have one.</li>
+        <li><b>O(n!) where O(2<sup>n</sup>·n) was available.</b> The order inside the visited set doesn't matter, only the set and the last element. At n = 15: 1.3·10<sup>12</sup> against 4.9·10<sup>5</sup>.</li>
+        <li><b>Calling a knapsack DP polynomial.</b> O(n·S) is pseudo-polynomial: say why, and that it only exists because the values are small.</li>
+      </ul>
+    </div>
+    <div>
+      <ul class="pits">
+        <li><b>Apologizing for exponential output.</b> “Return all solutions” can't run faster than the size of the answer. Counting them, though, usually has a DP.</li>
+        <li><b>Reducing the wrong way.</b> Turning your problem into SAT proves nothing. To show it is hard, turn a known hard problem into yours.</li>
+        <li><b>Calling an easy problem hard.</b> Longest path in a DAG, 2-coloring, matching, meeting rooms and word break are all polynomial. Spend 20 seconds on the <a href="#twins">twins</a> before saying NP-hard.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer><div class="wrap">no cookies · no trackers · every program on this page compiles and is tested against brute force · <a href="/graphs/">graph algorithms</a> · <a href="/">termit.dev</a></div></footer>
+
+<script type="text/plain" id="src-tsp">
+#include <algorithm>
+#include <climits>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Shortest round trip through every city, from city 0 and
+// back. d[i][j] = distance i -> j. O(2^n * n^2), n <= ~20.
+long long tsp(const vector<vector<long long>>& d) {
+    int n = d.size();
+    if (n == 1) return 0;
+    const long long INF = LLONG_MAX / 4;
+    // best[mask][v]: shortest path that starts at 0, visits
+    // exactly the cities in mask and ends at v. The order the
+    // cities in mask were visited in is forgotten: that is
+    // what shrinks n! orders down to 2^n * n states.
+    vector<vector<long long>> best(1 << n,
+                                   vector<long long>(n, INF));
+    best[1][0] = 0;  // only city 0 seen, standing on it
+    for (int mask = 1; mask < (1 << n); mask += 2)  // odd: has 0
+        for (int v = 0; v < n; ++v) {
+            if (best[mask][v] == INF) continue;
+            for (int u = 0; u < n; ++u) {
+                if (mask & (1 << u)) continue;  // been there
+                long long& to = best[mask | (1 << u)][u];
+                to = min(to, best[mask][v] + d[v][u]);
+            }
+        }
+    long long tour = INF;
+    int all = (1 << n) - 1;
+    for (int v = 1; v < n; ++v)  // close the loop back to 0
+        tour = min(tour, best[all][v] + d[v][0]);
+    return tour;
+}
+
+int main() {
+    vector<vector<long long>> d = {{0, 2, 9, 10},
+                                   {1, 0, 6, 4},
+                                   {15, 7, 0, 8},
+                                   {6, 3, 12, 0}};
+    cout << "shortest tour: " << tsp(d) << '\n';
+}
+</script>
+<script type="text/plain" id="out-tsp">
+shortest tour: 21
+</script>
+<script type="text/plain" id="src-groups">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// LC 1723: hand every job to one of k workers so that the
+// busiest worker is done as early as possible. n <= ~15.
+int minMaxLoad(const vector<int>& jobs, int k) {
+    int n = jobs.size(), full = (1 << n) - 1;
+    vector<int> load(1 << n, 0);  // load[mask]: total time
+    for (int mask = 1; mask <= full; ++mask) {
+        int low = __builtin_ctz(mask);  // lowest job in mask
+        load[mask] = load[mask & (mask - 1)] + jobs[low];
+    }
+    // dp[mask]: the best "busiest worker" time when the workers
+    // so far share exactly the jobs in mask. One worker first:
+    vector<int> dp = load;
+    for (int w = 2; w <= k; ++w) {
+        vector<int> next = dp;  // the new worker may idle
+        for (int mask = 1; mask <= full; ++mask)
+            // the new worker takes `sub`, any part of mask
+            for (int sub = mask; sub; sub = (sub - 1) & mask)
+                next[mask] = min(next[mask],
+                                 max(dp[mask ^ sub], load[sub]));
+        dp = next;
+    }
+    return dp[full];
+}
+
+int main() {
+    cout << "busiest worker: " << minMaxLoad({1, 2, 4, 7, 8}, 2)
+         << '\n';
+}
+</script>
+<script type="text/plain" id="out-groups">
+busiest worker: 11
+</script>
+<script type="text/plain" id="src-mitm">
+#include <algorithm>
+#include <climits>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Every subset sum of a[lo..hi): 2^(hi - lo) of them.
+vector<long long> sums(const vector<int>& a, int lo, int hi) {
+    vector<long long> s = {0};
+    for (int i = lo; i < hi; ++i) {
+        int m = s.size();
+        for (int j = 0; j < m; ++j) s.push_back(s[j] + a[i]);
+    }
+    return s;
+}
+
+// LC 1755: how close can a subset sum get to goal? n <= 40.
+// All 2^40 subsets is 10^12; two halves of 2^20 is 2 * 10^6.
+long long closest(const vector<int>& a, long long goal) {
+    int n = a.size();
+    vector<long long> L = sums(a, 0, n / 2);
+    vector<long long> R = sums(a, n / 2, n);
+    sort(R.begin(), R.end());
+    long long best = LLONG_MAX;
+    for (long long x : L) {
+        // x's best partner sits right next to goal - x in R
+        auto it = lower_bound(R.begin(), R.end(), goal - x);
+        if (it != R.end())
+            best = min(best, llabs(x + *it - goal));
+        if (it != R.begin())
+            best = min(best, llabs(x + *prev(it) - goal));
+    }
+    return best;
+}
+
+int main() {
+    cout << "closest: " << closest({7, -9, 15, -2}, -5) << '\n';
+}
+</script>
+<script type="text/plain" id="out-mitm">
+closest: 1
+</script>
+<script type="text/plain" id="src-subset">
+#include <algorithm>
+#include <bitset>
+#include <iostream>
+#include <numeric>
+#include <vector>
+using namespace std;
+
+const int MAXS = 20001;  // the largest sum we track, plus 1
+
+// Can some subset of a add up to exactly target? Bit s of
+// `can` is 1 once some subset sums to s. O(n * MAXS / 64).
+bool subsetSum(const vector<int>& a, int target) {
+    bitset<MAXS> can;
+    can[0] = 1;                       // the empty subset
+    for (int x : a) can |= can << x;  // skip x, or take it
+    return target >= 0 && target < MAXS && can[target];
+}
+
+// 0/1 knapsack: the most value with total weight <= W.
+// dp[c] = best value within capacity c, using items so far.
+int knapsack(const vector<int>& wt, const vector<int>& val,
+             int W) {
+    vector<int> dp(W + 1, 0);
+    for (size_t i = 0; i < wt.size(); ++i)
+        for (int c = W; c >= wt[i]; --c)  // downward: once each
+            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);
+    return dp[W];
+}
+
+int main() {
+    vector<int> a = {1, 5, 11, 5};  // LC 416
+    int sum = accumulate(a.begin(), a.end(), 0);
+    bool halves = sum % 2 == 0 && subsetSum(a, sum / 2);
+    cout << "equal halves: " << (halves ? "yes" : "no") << '\n';
+    cout << "knapsack: "
+         << knapsack({1, 3, 4, 5}, {1, 4, 5, 7}, 7) << '\n';
+}
+</script>
+<script type="text/plain" id="out-subset">
+equal halves: yes
+knapsack: 9
+</script>
+<script type="text/plain" id="src-vcover">
+#include <iostream>
+#include <utility>
+#include <vector>
+using namespace std;
+
+// Can at most k nodes touch every edge (a vertex cover)?
+// An uncovered edge u-v forces u or v into the cover, so try
+// both. The search is at most k deep: O(2^k * E) in total.
+bool cover(const vector<pair<int, int>>& edges,
+           vector<bool>& in, int k) {
+    for (auto [u, v] : edges) {
+        if (in[u] || in[v]) continue;  // already covered
+        if (k == 0) return false;      // uncovered, budget gone
+        for (int x : {u, v}) {
+            in[x] = true;
+            bool ok = cover(edges, in, k - 1);
+            in[x] = false;
+            if (ok) return true;
+        }
+        return false;  // neither end leads to a cover
+    }
+    return true;  // every edge is covered
+}
+
+int main() {
+    vector<pair<int, int>> edges = {{0, 1}, {0, 2}, {1, 2},
+                                    {2, 3}, {3, 4}, {4, 5},
+                                    {4, 6}};
+    vector<bool> in(7, false);
+    int k = 0;
+    while (!cover(edges, in, k)) ++k;  // smallest k that works
+    cout << "smallest vertex cover: " << k << " nodes\n";
+}
+</script>
+<script type="text/plain" id="out-vcover">
+smallest vertex cover: 3 nodes
+</script>
+<script type="text/plain" id="src-kpart">
+#include <algorithm>
+#include <functional>
+#include <iostream>
+#include <numeric>
+#include <vector>
+using namespace std;
+
+// Place a[i], a[i + 1], ... so that every group sums to side.
+bool place(const vector<int>& a, size_t i, vector<int>& load,
+           int side) {
+    if (i == a.size()) return true;  // every number placed
+    for (size_t g = 0; g < load.size(); ++g) {
+        if (load[g] + a[i] > side) continue;  // would overflow
+        auto first = load.begin(), here = first + g;
+        if (find(first, here, load[g]) != here)
+            continue;  // same load as an earlier group: mirror
+        load[g] += a[i];
+        if (place(a, i + 1, load, side)) return true;
+        load[g] -= a[i];  // undo, try the next group
+    }
+    return false;  // a[i] fits nowhere: back up
+}
+
+// LC 698: can a be split into k groups with equal sums?
+bool canPartition(vector<int> a, int k) {
+    int sum = accumulate(a.begin(), a.end(), 0);
+    if (sum % k) return false;
+    sort(a.begin(), a.end(), greater<int>());  // big ones first
+    if (a[0] > sum / k) return false;
+    vector<int> load(k, 0);
+    return place(a, 0, load, sum / k);
+}
+
+int main() {
+    bool ok = canPartition({4, 3, 2, 3, 5, 2, 1}, 4);
+    cout << "4 equal groups: " << (ok ? "yes" : "no") << '\n';
+}
+</script>
+<script type="text/plain" id="out-kpart">
+4 equal groups: yes
+</script>
+<script type="text/plain" id="src-treedp">
+#include <algorithm>
+#include <iostream>
+#include <utility>
+using namespace std;
+
+struct TreeNode {
+    int val;
+    TreeNode *left, *right;
+};
+
+// LC 337: rob houses on a tree, never two that are directly
+// linked: a max-weight independent set. NP-hard on graphs in
+// general, but a tree finishes its children before the
+// parent, so a DP can run bottom-up in O(n).
+// Returns {best with t robbed, best with t left alone}.
+pair<int, int> rob(TreeNode* t) {
+    if (!t) return {0, 0};
+    auto [lt, ls] = rob(t->left);
+    auto [rt, rs] = rob(t->right);
+    int take = t->val + ls + rs;           // children left alone
+    int skip = max(lt, ls) + max(rt, rs);  // children free
+    return {take, skip};
+}
+
+int main() {
+    // LC 337, example 2: [3, 4, 5, 1, 3, null, 1]
+    TreeNode a{1, nullptr, nullptr}, b{3, nullptr, nullptr};
+    TreeNode c{1, nullptr, nullptr};
+    TreeNode four{4, &a, &b}, five{5, nullptr, &c};
+    TreeNode root{3, &four, &five};
+    auto [take, skip] = rob(&root);
+    cout << "most money: " << max(take, skip) << '\n';
+}
+</script>
+<script type="text/plain" id="out-treedp">
+most money: 9
+</script>
+<script type="text/plain" id="src-approx">
+#include <iostream>
+#include <utility>
+#include <vector>
+using namespace std;
+
+// Vertex cover, 2-approximation: take both ends of every edge
+// that is still uncovered. Those edges share no node, and any
+// cover needs one end of each, so this is at most 2 * best.
+vector<int> coverTwice(int n,
+                       const vector<pair<int, int>>& edges) {
+    vector<bool> in(n, false);
+    vector<int> cover;
+    for (auto [u, v] : edges)
+        if (!in[u] && !in[v]) {
+            in[u] = in[v] = true;
+            cover.push_back(u);
+            cover.push_back(v);
+        }
+    return cover;
+}
+
+// Set cover, greedy: take the set with the most uncovered
+// elements, repeat. At most H(n) ~ ln n times the best.
+vector<int> greedyCover(int n,
+                        const vector<vector<int>>& sets) {
+    vector<bool> got(n, false);
+    vector<int> picked;
+    for (int left = n; left > 0;) {
+        int best = -1, gain = 0;
+        for (int i = 0; i < (int)sets.size(); ++i) {
+            int g = 0;
+            for (int x : sets[i]) g += !got[x];
+            if (g > gain) { gain = g; best = i; }
+        }
+        if (best == -1) return {};  // an element no set has
+        picked.push_back(best);
+        for (int x : sets[best])
+            if (!got[x]) { got[x] = true; --left; }
+    }
+    return picked;
+}
+
+int main() {
+    vector<pair<int, int>> edges = {{0, 1}, {0, 2}, {1, 2},
+                                    {2, 3}, {3, 4}, {4, 5},
+                                    {4, 6}};
+    cout << "vertex cover: " << coverTwice(7, edges).size()
+         << " nodes (best: 3)\n";
+    // skills 0..5, one set per candidate (like LC 1125)
+    vector<vector<int>> people = {{0, 1, 2}, {3, 4, 5},
+                                  {0, 1, 3, 4}};
+    cout << "team: " << greedyCover(6, people).size()
+         << " people (best: 2)\n";
+}
+</script>
+<script type="text/plain" id="out-approx">
+vertex cover: 6 nodes (best: 3)
+team: 3 people (best: 2)
+</script>
+<script>
+/* Shared by both pages: the C++ listing renderer (syntax colors, line numbers,
+   //@ step markers stripped), copy and download buttons, and an SVG helper. */
+(function (root) {
+  'use strict';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // "//@name" at the end of a line marks it for step highlighting; the marker is not shown
+  function parseCode(raw) {
+    const lines = raw.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
+    const marks = {};
+    const clean = lines.map((l, i) => {
+      const m = l.match(/\s*\/\/@([\w,]+)\s*$/);
+      if (!m) return l.replace(/\s+$/, '');
+      m[1].split(',').forEach((k) => { (marks[k] = marks[k] || []).push(i); });
+      return l.slice(0, m.index).replace(/\s+$/, '');
+    });
+    return { lines: clean, marks, text: clean.join('\n') + '\n' };
+  }
+
+  const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline nullptr'.split(' '));
+  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack set map bitset Graph DSU Cell Item LowLink TreeNode'.split(' '));
+  function hl(line) {
+    if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
+    const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
+    let out = '', m;
+    while ((m = re.exec(line))) {
+      const t = m[0];
+      let c = '';
+      if (t.startsWith('//')) c = 't-cm';
+      else if (t[0] === '"' || t[0] === "'") c = 't-st';
+      else if (/^\d/.test(t)) c = 't-nu';
+      else if (/^[A-Za-z_]/.test(t)) {
+        if (KW.has(t)) c = 't-kw';
+        else if (TY.has(t)) c = 't-ty';
+        else if (/^[A-Z][A-Z0-9_]+$/.test(t)) c = 't-nu';
+        else if (/^\s*\(/.test(line.slice(re.lastIndex))) c = 't-fn';
+      }
+      out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
+    }
+    return out;
+  }
+  const linesHTML = (lines) => lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span><span class="tx">${hl(l) || ' '}</span></div>`).join('');
+
+  function copyText(text, btn) {
+    const done = () => { const o = btn.textContent; btn.textContent = 'copied'; setTimeout(() => { btn.textContent = o; }, 1400); };
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ }
+      ta.remove(); done();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function download(text, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function mk(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // <div class="snip" data-src="id" data-name="file.cpp" [data-out="id"]>: a listing
+  // with a copy button; with data-out it is a whole program, so it also gets a
+  // download button and the command + real output underneath
+  function buildSnippets() {
+    document.querySelectorAll('.snip[data-src]').forEach((box) => {
+      const code = parseCode(document.getElementById(box.dataset.src).textContent);
+      const name = box.dataset.name, outEl = box.dataset.out ? document.getElementById(box.dataset.out) : null;
+      const dl = outEl ? '<button class="cbtn" type="button" data-a="dl">download</button>' : '';
+      const run = outEl ? `<div class="code-run"><div class="cmd"><b>$</b> g++ -std=c++17 ${esc(name)} &amp;&amp; ./a.out</div><pre class="out">${esc(outEl.textContent.trim())}</pre></div>` : '';
+      box.innerHTML = `<div class="code-bar"><span class="fname">${esc(name)}</span><span class="sp"></span><button class="cbtn" type="button" data-a="copy">copy</button>${dl}</div><div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${esc(name)}">${linesHTML(code.lines)}</div>${run}`;
+      box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-a]');
+        if (!b) return;
+        if (b.dataset.a === 'copy') copyText(code.text, b);
+        else if (b.dataset.a === 'dl') download(code.text, name);
+      });
+    });
+  }
+
+  root.TT = { SVGNS, esc, parseCode, hl, linesHTML, copyText, download, mk, buildSnippets };
+})(window);
+</script>
+<script>
+/* Pure logic for the P vs NP page, no DOM: growth curves and their formatting,
+   spanning tree / exact tour / tree-walk tour for the cities demo, the subset-sum
+   bitset steps, and input checking. Loaded by the page and by the Node tests. */
+(function (root) {
+  'use strict';
+  const L2 = Math.log10(2);
+  const lfact = (n) => { let s = 0; for (let k = 2; k <= n; k++) s += Math.log10(k); return s; };
+
+  // ------------------------------------------------------------ the wall
+  // log10 of the operation count. Names use ^{...} for exponents; see sup()
+  const GROWTH = [
+    { id: 'cube', name: 'n^{3}', use: 'Floyd–Warshall, interval DP', lg: (n) => 3 * Math.log10(n) },
+    { id: 'mitm', name: '2^{n/2}·n', use: 'meet in the middle', lg: (n) => (n / 2) * L2 + Math.log10(n) },
+    { id: 'subs', name: '2^{n}', use: 'every subset', lg: (n) => n * L2 },
+    { id: 'held', name: '2^{n}·n^{2}', use: 'bitmask DP over (set, last)', lg: (n) => n * L2 + 2 * Math.log10(n) },
+    { id: 'fact', name: 'n!', use: 'every order', lg: lfact },
+  ];
+  // the reference table also lists rates the chart leaves out
+  const TABLE = [
+    { name: 'n log n', lg: (n) => Math.log10(n * Math.log2(n)) },
+    { name: 'n^{2}', lg: (n) => 2 * Math.log10(n) },
+    { name: 'n^{3}', lg: GROWTH[0].lg },
+    { name: '2^{n/2}·n', lg: GROWTH[1].lg },
+    { name: '2^{n}', lg: GROWTH[2].lg },
+    { name: '2^{n}·n', lg: (n) => n * L2 + Math.log10(n) },
+    { name: '2^{n}·n^{2}', lg: GROWTH[3].lg },
+    { name: '3^{n}', lg: (n) => n * Math.log10(3) },
+    { name: 'n!', lg: GROWTH[4].lg },
+  ];
+  const BUDGET = 8;  // about one second: 10^8 simple C++ operations
+
+  // largest whole n >= 2 with lg(n) <= budget (every rate here grows with n)
+  function maxN(lg, budget = BUDGET) {
+    let lo = 2, hi = 2;
+    while (lg(hi) <= budget) hi *= 2;
+    while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (lg(m) <= budget) lo = m; else hi = m; }
+    return lo;
+  }
+  // where the chart's line (straight between whole n) crosses the budget
+  function crossing(lg, budget = BUDGET) {
+    const n = maxN(lg, budget), a = lg(n), b = lg(n + 1);
+    return n + (budget - a) / (b - a);
+  }
+
+  const SUPS = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  // "1.2 × 10^{9}" style; whole numbers below 10^4
+  function fmtSci(lg) {
+    if (lg < 4) return Math.round(10 ** lg).toLocaleString('en-US');
+    let e = Math.floor(lg), m = (10 ** (lg - e)).toFixed(1);
+    if (m === '10.0') { m = '1.0'; e += 1; }
+    return `${m} × 10^{${e}}`;
+  }
+  const plural = (v, unit) => `${v.toLocaleString('en-US')} ${unit}${v === 1 ? '' : 's'}`;
+  // how long lg operations take at 10^8 per second
+  function fmtTime(lg) {
+    const s = 10 ** (lg - BUDGET);
+    if (s < 0.001) return '< 1 ms';
+    if (s < 0.9995) return `${Math.max(1, Math.round(s * 1000))} ms`;
+    if (s < 9.95) return `${s.toFixed(1)} s`;
+    if (s < 59.5) return `${Math.round(s)} s`;
+    if (s < 3570) return plural(Math.round(s / 60), 'minute');
+    if (s < 85000) return plural(Math.round(s / 3600), 'hour');
+    const days = s / 86400, years = days / 365.25;
+    if (years < 0.995) return plural(Math.round(days), 'day');
+    if (years < 9999.5) return plural(Math.round(years), 'year');
+    if (years > 1.38e10) return '> 13.8 billion years';  // the age of the universe
+    return `${fmtSci(Math.log10(years))} years`;
+  }
+  // ^{x} -> HTML superscript
+  const supHTML = (s) => s.replace(/\^\{([^}]*)\}/g, '<sup>$1</sup>');
+  // ^{x} -> plain text with Unicode superscript digits where they exist
+  const supText = (s) => s.replace(/\^\{([^}]*)\}/g, (_, x) => (/^\d+$/.test(x) ? x.split('').map((d) => SUPS[d]).join('') : `^(${x})`));
+
+  // ----------------------------------------------------------- cities
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Prim on the complete graph, O(n^2). edges: [parent, child]
+  function mst(pts) {
+    const n = pts.length, inT = Array(n).fill(false), best = Array(n).fill(Infinity), par = Array(n).fill(-1);
+    const edges = [];
+    let cost = 0;
+    if (!n) return { edges, cost };
+    best[0] = 0;
+    for (let it = 0; it < n; it++) {
+      let u = -1;
+      for (let v = 0; v < n; v++) if (!inT[v] && (u < 0 || best[v] < best[u])) u = v;
+      inT[u] = true; cost += best[u];
+      if (par[u] >= 0) edges.push([par[u], u]);
+      for (let v = 0; v < n; v++) {
+        if (inT[v]) continue;
+        const d = dist(pts[u], pts[v]);
+        if (d < best[v]) { best[v] = d; par[v] = u; }
+      }
+    }
+    return { edges, cost };
+  }
+  function tourLen(pts, order) {
+    let s = 0;
+    for (let i = 0; i < order.length; i++) s += dist(pts[order[i]], pts[order[(i + 1) % order.length]]);
+    return s;
+  }
+  // Held–Karp, exactly the DP in tsp.cpp, plus the route itself
+  function tourExact(pts) {
+    const n = pts.length;
+    if (n <= 3) { const order = Array.from({ length: n }, (_, i) => i); return { order, cost: tourLen(pts, order) }; }
+    const D = pts.map((p) => pts.map((q) => dist(p, q)));
+    const full = 1 << n, best = new Float64Array(full * n).fill(Infinity), from = new Int8Array(full * n).fill(-1);
+    best[n] = 0;  // mask 1, standing on city 0
+    for (let mask = 1; mask < full; mask += 2) {
+      for (let v = 0; v < n; v++) {
+        const cur = best[mask * n + v];
+        if (cur === Infinity) continue;
+        for (let u = 1; u < n; u++) {
+          if (mask & (1 << u)) continue;
+          const k = (mask | (1 << u)) * n + u, c = cur + D[v][u];
+          if (c < best[k]) { best[k] = c; from[k] = v; }
+        }
+      }
+    }
+    const all = full - 1;
+    let cost = Infinity, last = -1;
+    for (let v = 1; v < n; v++) { const c = best[all * n + v] + D[v][0]; if (c < cost) { cost = c; last = v; } }
+    const order = [];
+    for (let mask = all, v = last; v !== 0;) { order.push(v); const p = from[mask * n + v]; mask ^= 1 << v; v = p; }
+    order.push(0);
+    order.reverse();
+    return { order, cost };
+  }
+  // walk around the spanning tree (preorder from city 0, nearer children first),
+  // skipping cities already seen. With the triangle inequality: <= 2 x tree
+  function treeWalk(pts, edges) {
+    const n = pts.length, adj = Array.from({ length: n }, () => []);
+    edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    const seen = Array(n).fill(false), order = [];
+    const go = (u) => {
+      seen[u] = true; order.push(u);
+      adj[u].filter((v) => !seen[v]).sort((a, b) => dist(pts[u], pts[a]) - dist(pts[u], pts[b]) || a - b).forEach((v) => { if (!seen[v]) go(v); });
+    };
+    if (n) go(0);
+    return { order, cost: tourLen(pts, order) };
+  }
+  // (n-1)!/2 different round trips through n cities, as log10
+  const lgTours = (n) => (n < 3 ? 0 : lfact(n - 1) - L2);
+
+  // ------------------------------------------------------- subset sum
+  // every number 1..50, at most 10 of them, total <= 100, target 0..100
+  function parseItems(text) {
+    const toks = String(text).split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) return { error: 'Type a few numbers, separated by spaces.' };
+    const bad = toks.find((t) => !/^\d+$/.test(t));
+    if (bad !== undefined) return { error: `“${bad.length > 12 ? bad.slice(0, 12) + '…' : bad}” isn't a whole number. Use numbers from 1 to 50, separated by spaces.` };
+    const items = toks.map(Number);
+    const out = items.find((x) => x < 1 || x > 50);
+    if (out !== undefined) return { error: `Use numbers from 1 to 50 (${out} is out of range).` };
+    if (items.length > 10) return { error: `Up to 10 numbers, please (that's ${items.length}).` };
+    const total = items.reduce((a, b) => a + b, 0);
+    if (total > 100) return { error: `Keep the total at 100 or less so every sum fits on screen (it's ${total} now).` };
+    return { items };
+  }
+  function parseTarget(text) {
+    const t = String(text).trim();
+    if (!/^\d+$/.test(t) || +t > 100) return { error: 'The target must be a whole number from 0 to 100.' };
+    return { target: +t };
+  }
+  // the bitset algorithm one item at a time: can |= can << x
+  function subsetSteps(items, target) {
+    const S = Math.max(items.reduce((a, b) => a + b, 0), target);
+    let can = new Uint8Array(S + 1);
+    can[0] = 1;
+    const by = new Int16Array(S + 1).fill(-1);  // the item that first reached each sum
+    const steps = [{ item: -1, can: can.slice(), fresh: [0] }];
+    items.forEach((x, i) => {
+      const next = can.slice(), fresh = [];
+      for (let s = 0; s + x <= S; s++) if (can[s] && !next[s + x]) { next[s + x] = 1; by[s + x] = i; fresh.push(s + x); }
+      can = next;
+      steps.push({ item: i, can: can.slice(), fresh });
+    });
+    let pick = null;
+    if (can[target]) {
+      pick = [];
+      for (let t = target; t > 0; t -= items[by[t]]) pick.push(by[t]);
+      pick.reverse();
+    }
+    return { S, steps, pick };
+  }
+  // largest-first greedy, the tempting wrong answer
+  function greedySum(items, target) {
+    const order = items.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    let sum = 0;
+    const took = [];
+    for (const [x, i] of order) if (sum + x <= target) { sum += x; took.push(i); }
+    return { sum, took };
+  }
+
+  const NPC = { GROWTH, TABLE, BUDGET, maxN, crossing, lfact, fmtSci, fmtTime, supHTML, supText, dist, mst, tourLen, tourExact, treeWalk, lgTours, parseItems, parseTarget, subsetSteps, greedySum };
+  if (typeof module !== 'undefined' && module.exports) module.exports = NPC;
+  else root.NPC = NPC;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* P vs NP page: section nav, the twins quiz, the cities demo (spanning tree vs
+   tour), the growth chart and the subset-sum stepper. The math is in npcore.js. */
+(function () {
+  'use strict';
+  const N = window.NPC, TT = window.TT, mk = TT.mk;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const fmt = (x) => Math.round(x).toLocaleString('en-US');
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // write "2^{n}·n^{2}" into an SVG <text> with raised tspans
+  function svgSup(el, s) {
+    el.textContent = '';
+    let up = false;
+    s.split(/(\^\{[^}]*\})/).filter(Boolean).forEach((part) => {
+      const sup = part.startsWith('^{');
+      const t = mk('tspan', {}, el);
+      if (sup !== up) { t.setAttribute('dy', sup ? '-0.42em' : '0.42em'); up = sup; }
+      if (sup) t.setAttribute('font-size', '0.74em');
+      t.textContent = sup ? part.slice(2, -1) : part;
+    });
+  }
+
+  // ------------------------------------------------------- section nav
+  function nav() {
+    const bar = $('.secnav .tabs'), links = $$('.secnav .tab');
+    const secs = links.map((a) => document.getElementById(a.hash.slice(1)));
+    let cur = -2, queued = false;
+    function update() {
+      queued = false;
+      const y = window.scrollY + 110;
+      let i = -1;
+      secs.forEach((s, k) => { if (s.getBoundingClientRect().top + window.scrollY <= y) i = k; });
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) i = secs.length - 1;
+      if (i === cur) return;
+      cur = i;
+      links.forEach((a, k) => { if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      if (i >= 0) {
+        const a = links[i], l = a.offsetLeft, r = l + a.offsetWidth;
+        if (l < bar.scrollLeft || r > bar.scrollLeft + bar.clientWidth) bar.scrollTo({ left: Math.max(0, l - 24), behavior: reduce.matches ? 'auto' : 'smooth' });
+      }
+    }
+    const kick = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', kick);
+    update();
+  }
+
+  // -------------------------------------------------------------- quiz
+  function quiz() {
+    const box = $('#quiz');
+    if (!box) return;
+    const rows = $$('#twin-table tbody tr').map((tr) => {
+      const [a, b, why] = tr.children;
+      const side = (td) => ({ q: $('b', td).textContent, nm: $('.nm', td).innerHTML });
+      return { p: side(a), h: side(b), why: why.innerHTML };
+    });
+    const ROUND = 10;
+    const qEl = $('.qz-q', box), fb = $('.qz-fb', box), nEl = $('.qz-n', box), sEl = $('.qz-score', box);
+    const btns = $$('.qz-btns .tbtn', box), next = $('.qz-next', box), hint = $('.qz-hint', box);
+    let qs = [], i = 0, score = 0, done = false;
+
+    function newRound() {
+      qs = shuffle(rows.slice()).slice(0, ROUND).map((r) => ({ r, kind: Math.random() < 0.5 ? 'p' : 'h' }));
+      i = 0; score = 0;
+      ask();
+    }
+    function ask() {
+      done = false;
+      const { r, kind } = qs[i];
+      qEl.innerHTML = `<span class="qz-k">polynomial or NP-hard?</span>${TT.esc(r[kind].q)}`;
+      nEl.innerHTML = `question <b>${i + 1}</b> of ${qs.length}`;
+      sEl.innerHTML = `<b>${score}</b> right`;
+      fb.innerHTML = '';
+      btns.forEach((b) => { b.disabled = false; b.classList.remove('right', 'wrong'); b.hidden = false; });
+      next.hidden = true; hint.hidden = false;
+    }
+    function answer(v) {
+      if (done) return;
+      done = true;
+      const { r, kind } = qs[i], good = v === kind;
+      if (good) score++;
+      btns.forEach((b) => {
+        b.disabled = true;
+        if (b.dataset.v === kind) b.classList.add('right');
+        else if (b.dataset.v === v) b.classList.add('wrong');
+      });
+      const other = kind === 'p' ? 'h' : 'p', cls = { p: 'polynomial', h: 'NP-hard' };
+      fb.innerHTML = `<p><span class="${good ? 'ok' : 'no'}">${good ? '✓ Right' : '✗ Not quite'}</span> — ${cls[kind]}: ${r[kind].nm}.</p>` +
+        `<p>Its twin, <b class="k">“${r[other].q}”</b> (${r[other].nm}), is ${cls[other]}. ${r.why}</p>`;
+      sEl.innerHTML = `<b>${score}</b> right`;
+      hint.hidden = true;
+      next.hidden = false;
+      next.textContent = i + 1 < qs.length ? 'next →' : 'see the score';
+      next.focus({ preventScroll: true });
+    }
+    function forward() {
+      if (i + 1 < qs.length) { i++; ask(); return; }
+      if (qEl.dataset.end !== '1') {
+        qEl.dataset.end = '1';
+        qEl.textContent = `${score} of ${qs.length}. ${score === qs.length ? 'Every one.' : score >= 7 ? 'Solid.' : 'Worth another round.'}`;
+        nEl.textContent = 'round over';
+        fb.innerHTML = `<p>The table below has all ${rows.length} pairs, with what changes in each.</p>`;
+        btns.forEach((b) => { b.hidden = true; });
+        next.textContent = 'another round';
+        next.focus({ preventScroll: true });
+        return;
+      }
+      qEl.dataset.end = '';
+      newRound();
+      btns[0].focus({ preventScroll: true });
+    }
+    box.addEventListener('click', (ev) => {
+      const b = ev.target.closest('.qz-btns .tbtn');
+      if (b) answer(b.dataset.v);
+      else if (ev.target.closest('.qz-next')) forward();
+    });
+    box.addEventListener('keydown', (ev) => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const k = ev.key.toLowerCase();
+      if ((k === 'p' || k === 'h') && !done && !btns[0].hidden) { ev.preventDefault(); answer(k); }
+    });
+    newRound();
+  }
+
+  // ----------------------------------------------------- cities (duo)
+  const VW = 1000, VH = 620;  // costs are measured in this fixed space
+  function duo() {
+    const box = $('#duo');
+    if (!box) return;
+    const START = [[0.08, 0.3], [0.33, 0.1], [0.6, 0.18], [0.9, 0.3], [0.78, 0.82], [0.47, 0.58], [0.16, 0.86]];
+    const LET = 'ABCDEFGHIJKL', MIN = 4, MAX = 12, PAD = 20, R = 11;
+    const svgs = $$('.duo-svg', box), stats = $('.duo-stats', box);
+    let pts = START.map((p) => p.slice()), walk = true, drag = null, res = null;
+    const layers = svgs.map((svg) => ({ svg, edges: mk('g', {}, svg), cities: mk('g', {}, svg), els: [], w: 0, h: 0 }));
+
+    const real = () => pts.map(([x, y]) => [x * VW, y * VH]);
+    function measure(L) {
+      L.w = L.svg.clientWidth || 320;
+      L.h = Math.round(Math.min(340, Math.max(220, L.w * 0.6)));
+      L.svg.setAttribute('viewBox', `0 0 ${L.w} ${L.h}`);
+      L.svg.setAttribute('height', L.h);
+    }
+    const px = (L, p) => [PAD + p[0] * (L.w - 2 * PAD), PAD + p[1] * (L.h - 2 * PAD)];
+
+    function syncCities() {
+      layers.forEach((L, li) => {
+        while (L.els.length > pts.length) L.els.pop().remove();
+        while (L.els.length < pts.length) {
+          const k = L.els.length, g = mk('g', { class: 'ct', 'data-k': k }, L.cities);
+          if (li === 0) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `City ${LET[k]}. Arrow keys move it.`); }
+          mk('circle', { class: 'hit', r: 22 }, g);
+          mk('circle', { r: R }, g);
+          mk('text', { y: 0.5 }, g).textContent = LET[k];
+          L.els.push(g);
+        }
+      });
+    }
+    function compute() {
+      const P = real(), tree = N.mst(P), tour = N.tourExact(P), tw = N.treeWalk(P, tree.edges);
+      res = { tree, tour, tw };
+    }
+    function draw() {
+      const { tree, tour, tw } = res;
+      layers.forEach((L, li) => {
+        L.edges.textContent = '';
+        const at = pts.map((p) => px(L, p));
+        if (li === 0) {
+          tree.edges.forEach(([a, b]) => mk('line', { class: 'tr', x1: at[a][0], y1: at[a][1], x2: at[b][0], y2: at[b][1] }, L.edges));
+        } else {
+          const poly = (o, cls) => mk('polygon', { class: cls, points: o.map((k) => at[k].map((v) => v.toFixed(1)).join(',')).join(' ') }, L.edges);
+          if (walk) poly(tw.order, 'wk');  // underneath: where it agrees with the best tour, the tour shows
+          poly(tour.order, 'tu');
+        }
+        L.els.forEach((g, k) => g.setAttribute('transform', `translate(${at[k][0].toFixed(1)} ${at[k][1].toFixed(1)})`));
+      });
+      const n = pts.length;
+      $('.duo-v[data-k=tree]', box).textContent = fmt(tree.cost);
+      $('.duo-v[data-k=tour]', box).textContent = fmt(tour.cost);
+      layers[1].svg.setAttribute('aria-label', `Shortest round trip: ${tour.order.map((k) => LET[k]).join(' → ')} → ${LET[tour.order[0]]}, length ${fmt(tour.cost)}`);
+      const chain = `<span class="key k-tree"></span>tree <b>${fmt(tree.cost)}</b> ≤ <span class="key k-tour"></span>best tour <b>${fmt(tour.cost)}</b>` +
+        (walk ? ` ≤ <span class="key k-walk"></span>tree walk <b>${fmt(tw.cost)}</b>` : '') + ` ≤ 2 × tree <b>${fmt(2 * tree.cost)}</b>`;
+      const tours = 10 ** N.lgTours(n), steps = 2 ** n * n * n;
+      const html = `<p>${chain}</p><p>${n} cities. Kruskal sorts ${n * (n - 1) / 2} edges. An exact tour means trying ${fmt(tours)} round trips, or ${fmt(steps)} steps of the 2<sup>n</sup>·n<sup>2</sup> DP.</p>`;
+      if (stats.innerHTML !== html) stats.innerHTML = html;
+      $('[data-a=less]', box).disabled = n <= MIN;
+      $('[data-a=more]', box).disabled = n >= MAX;
+      $('[data-a=walk]', box).setAttribute('aria-pressed', String(walk));
+    }
+    const render = () => { compute(); draw(); };
+    function spot() {  // a random point not too close to any city
+      let best = null, bestD = -1;
+      for (let t = 0; t < 300; t++) {
+        const p = [0.04 + Math.random() * 0.92, 0.06 + Math.random() * 0.88];
+        const d = Math.min(...pts.map((q) => Math.hypot((p[0] - q[0]) * VW, (p[1] - q[1]) * VH)), Infinity);
+        if (d > 150) return p;
+        if (d > bestD) { bestD = d; best = p; }
+      }
+      return best;
+    }
+    box.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-a]');
+      if (!b) return;
+      const a = b.dataset.a;
+      if (a === 'less' && pts.length > MIN) pts.pop();
+      else if (a === 'more' && pts.length < MAX) pts.push(spot());
+      else if (a === 'shuffle') { const n = pts.length; pts = []; for (let k = 0; k < n; k++) pts.push(spot()); }
+      else if (a === 'walk') walk = !walk;
+      else return;
+      syncCities(); render();
+    });
+    layers.forEach((L) => {
+      const toNorm = (ev) => {
+        const r = L.svg.getBoundingClientRect();
+        const x = (ev.clientX - r.left - PAD) / (r.width - 2 * PAD), y = (ev.clientY - r.top - PAD) / (r.height - 2 * PAD);
+        return [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
+      };
+      L.svg.addEventListener('pointerdown', (ev) => {
+        const g = ev.target.closest('.ct');
+        if (!g || ev.button > 0) return;
+        ev.preventDefault();
+        drag = { k: +g.dataset.k, L, id: ev.pointerId };
+        L.svg.setPointerCapture(ev.pointerId);
+        layers.forEach((M) => M.els[drag.k].classList.add('drag'));
+      });
+      L.svg.addEventListener('pointermove', (ev) => {
+        if (!drag || drag.L !== L || ev.pointerId !== drag.id) return;
+        pts[drag.k] = toNorm(ev);
+        render();
+      });
+      const end = (ev) => {
+        if (!drag || drag.L !== L || ev.pointerId !== drag.id) return;
+        layers.forEach((M) => { if (M.els[drag.k]) M.els[drag.k].classList.remove('drag'); });
+        drag = null;
+      };
+      L.svg.addEventListener('pointerup', end);
+      L.svg.addEventListener('pointercancel', end);
+    });
+    layers[0].svg.addEventListener('keydown', (ev) => {
+      const g = ev.target.closest && ev.target.closest('.ct');
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      if (!g || !d) return;
+      ev.preventDefault();
+      const k = +g.dataset.k, s = ev.shiftKey ? 0.1 : 0.03;
+      pts[k] = [Math.min(1, Math.max(0, pts[k][0] + d[0] * s)), Math.min(1, Math.max(0, pts[k][1] + d[1] * s * (VW / VH)))];
+      render();
+    });
+    const relayout = () => { layers.forEach(measure); draw(); };
+    syncCities();
+    layers.forEach(measure);
+    render();
+    if ('ResizeObserver' in window) {
+      let lastW = layers.map((L) => L.w);
+      new ResizeObserver(() => {
+        const w = layers.map((L) => L.svg.clientWidth);
+        if (w.some((v, i) => v && Math.abs(v - lastW[i]) > 1)) { lastW = w; relayout(); }
+      }).observe(box);
+    }
+  }
+
+  // --------------------------------------------------------- the wall
+  // categorical slots, checked with the dataviz palette validator against
+  // the page background #050805 in dark mode (lightness band, chroma, CVD)
+  const COLORS = ['#3987e5', '#d95926', '#9085e9', '#c98500', '#d55181'];
+  function wall() {
+    const fig = $('#wall-chart');
+    if (!fig) return;
+    const plot = $('.wall-plot', fig), input = $('#wall-n'), out = $('#wall-nv'), tbody = $('.wall-read tbody', fig);
+    const NMAX = 50, YMAX = 18, B = N.BUDGET;
+    const S = N.GROWTH.map((g, i) => ({ ...g, c: COLORS[i], x: N.crossing(g.lg), max: N.maxN(g.lg) }));
+    $('.wall-legend', fig).innerHTML = S.map((s) => `<li style="--c:${s.c}"><i></i><span>${N.supHTML(s.name)}</span></li>`).join('') +
+      '<li class="lim"><i></i><span>≈ 1 second (10<sup>8</sup> operations)</span></li>';
+    tbody.innerHTML = S.map((s) => `<tr style="--c:${s.c}"><td><i></i></td><td class="nm">${N.supHTML(s.name)}</td><td class="tm"></td><td class="op"></td><td class="vd"></td></tr>`).join('');
+    const cellsOf = $$('tr', tbody).map((tr) => ({ tm: $('.tm', tr), op: $('.op', tr), vd: $('.vd', tr) }));
+    let G = null, n = +input.value;
+
+    function render() {
+      const W = Math.round(plot.clientWidth);
+      if (!W) return;
+      const narrow = W < 520, H = narrow ? 250 : 300;
+      const m = { l: 42, r: narrow ? 50 : 66, t: 14, b: 30 };
+      const pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const X = (v) => m.l + ((v - 1) / (NMAX - 1)) * pw, Y = (lg) => m.t + (1 - lg / YMAX) * ph;
+      plot.textContent = '';
+      const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img' }, plot);
+      svg.setAttribute('aria-label', 'Line chart, log scale: operations needed by ' + S.map((s) => N.supText(s.name)).join(', ') +
+        ` for n from 1 to ${NMAX}, against a line at 10⁸ operations, about one second. ` +
+        S.filter((s) => s.x <= NMAX).map((s) => `${N.supText(s.name)} fits up to n = ${s.max}`).join('; ') + '; n³ stays far below it.');
+      const defs = mk('defs', {}, svg), cp = mk('clipPath', { id: 'wall-clip' }, defs);
+      mk('rect', { x: m.l, y: m.t - 2, width: pw, height: ph + 2 }, cp);
+      mk('rect', { class: 'zone', x: m.l, y: m.t, width: pw, height: Y(B) - m.t }, svg);
+      const grid = mk('g', { class: 'grid' }, svg), ax = mk('g', { class: 'axis' }, svg);
+      for (let e = 0; e <= YMAX; e += 4) {
+        mk('line', { x1: m.l, x2: m.l + pw, y1: Y(e), y2: Y(e) }, grid);
+        const t = mk('text', { x: m.l - 7, y: Y(e) + 4, 'text-anchor': 'end' }, ax);
+        if (e === 0) t.textContent = '1'; else svgSup(t, `10^{${e}}`);
+      }
+      [1, 10, 20, 30, 40, 50].forEach((v) => {
+        mk('line', { x1: X(v), x2: X(v), y1: m.t + ph, y2: m.t + ph + 4 }, grid);
+        mk('text', { x: X(v), y: m.t + ph + 17, 'text-anchor': 'middle' }, ax).textContent = v;
+      });
+      mk('text', { x: W - 6, y: m.t + ph + 17, 'text-anchor': 'end' }, ax).textContent = 'n';
+      mk('line', { class: 'limit', x1: m.l, x2: m.l + pw, y1: Y(B), y2: Y(B) }, svg);
+      const vline = mk('line', { class: 'cross', y1: m.t, y2: m.t + ph }, svg);  // under the lines and labels
+      mk('text', { class: 'limit-t', x: m.l + 8, y: m.t + 15 }, svg).textContent = '> 1 second';
+      const lines = mk('g', { 'clip-path': 'url(#wall-clip)' }, svg);
+      S.forEach((s) => {
+        let d = '';
+        for (let k = 1; k <= NMAX; k++) d += `${k === 1 ? 'M' : 'L'}${X(k).toFixed(1)} ${Y(Math.min(s.lg(k), YMAX + 6)).toFixed(1)}`;
+        mk('path', { class: 'ln', d, style: `--c:${s.c}` }, lines);
+      });
+      // where each line hits the wall, and the largest n that still fits
+      S.forEach((s) => {
+        if (s.x > NMAX) return;
+        mk('circle', { class: 'xdot', cx: X(s.x), cy: Y(B), r: 4, style: `--c:${s.c}` }, svg);
+        mk('text', { class: 'xlab', x: X(s.x) + 7, y: Y(B) + 15 }, svg).textContent = s.max;
+      });
+      // names at the line ends: right margin, or where a line leaves the top
+      S.forEach((s) => {
+        const end = s.lg(NMAX);
+        let x, y, anchor = 'start';
+        if (end <= YMAX) { x = m.l + pw + 6; y = Y(end) + 4; } else {
+          let k = 1;
+          while (s.lg(k + 1) <= YMAX) k++;
+          const ex = k + (YMAX - s.lg(k)) / (s.lg(k + 1) - s.lg(k));
+          x = X(ex) + 6; y = m.t + 9;
+          if (x > m.l + pw - 4) { x = m.l + pw + 6; }
+        }
+        svgSup(mk('text', { class: 'end', x, y, 'text-anchor': anchor }, svg), s.name);
+      });
+      const dots = S.map((s) => mk('circle', { class: 'cdot', r: 4, style: `--c:${s.c}` }, svg));
+      const hit = mk('rect', { x: m.l - 6, y: 0, width: pw + 12, height: H, fill: 'transparent' }, svg);
+      const pick = (ev) => {
+        const r = svg.getBoundingClientRect();
+        const v = Math.round(1 + ((ev.clientX - r.left - m.l) / pw) * (NMAX - 1));
+        set(Math.min(NMAX, Math.max(1, v)));
+      };
+      hit.addEventListener('pointermove', pick);
+      hit.addEventListener('pointerdown', pick);
+      G = { X, Y, vline, dots };
+      update();
+    }
+    function update() {
+      out.textContent = n;
+      S.forEach((s, i) => {
+        const lg = s.lg(n), c = cellsOf[i], fits = lg <= B;
+        c.tm.textContent = N.fmtTime(lg);
+        c.op.innerHTML = N.supHTML(N.fmtSci(lg)) + ' ops';
+        c.vd.className = 'vd ' + (fits ? 'fits' : 'slow');
+        c.vd.textContent = fits ? '✓ fits' : '✗ too slow';
+        if (G) {
+          const dot = G.dots[i];
+          if (lg <= YMAX) { dot.setAttribute('cx', G.X(n)); dot.setAttribute('cy', G.Y(lg)); dot.removeAttribute('visibility'); } else dot.setAttribute('visibility', 'hidden');
+        }
+      });
+      if (G) { G.vline.setAttribute('x1', G.X(n)); G.vline.setAttribute('x2', G.X(n)); }
+    }
+    function set(v) {
+      if (v === n) return;
+      n = v; input.value = String(v);
+      update();
+    }
+    input.addEventListener('input', () => set(+input.value));
+    render();
+    if ('ResizeObserver' in window) {
+      let lastW = plot.clientWidth;
+      new ResizeObserver(() => { const w = plot.clientWidth; if (w && Math.abs(w - lastW) > 1) { lastW = w; render(); } }).observe(plot);
+    }
+  }
+
+  // ---------------------------------------------------- subset stepper
+  function stepper() {
+    const box = $('#ss');
+    if (!box) return;
+    const form = $('.ss-form', box), err = $('.ss-err', box), iItems = $('#ss-items'), iTarget = $('#ss-target');
+    const say = $('.pl-say', box), grid = $('.ss-grid', box), count = $('.count', box), greedyEl = $('.ss-greedy', box);
+    const btn = (a) => $(`[data-a=${a}]`, box);
+    let run = null, k = 0, items = [], target = 0, cells = [], shown = false;
+    const plus = (idx) => idx.map((i) => items[i]).join(' + ');
+
+    function check(show) {
+      const a = N.parseItems(iItems.value), t = N.parseTarget(iTarget.value);
+      iItems.setAttribute('aria-invalid', String(!!a.error));
+      iTarget.setAttribute('aria-invalid', String(!!t.error));
+      const msg = a.error || t.error || '';
+      if (show || shown) { err.textContent = msg; shown = !!msg; }
+      return msg ? null : { items: a.items, target: t.target };
+    }
+    function start(v) {
+      items = v.items; target = v.target;
+      run = N.subsetSteps(items, target);
+      grid.textContent = '';
+      cells = [];
+      for (let s = 0; s <= run.S; s++) {
+        const c = document.createElement('div');
+        c.className = 'ss-cell';
+        c.textContent = s;
+        grid.appendChild(c);
+        cells.push(c);
+      }
+      const g = N.greedySum(items, target), dpOk = run.pick !== null;
+      let gtxt = `<span class="lbl">greedy, largest first</span>`;
+      gtxt += g.took.length ? `takes ${plus(g.took)} = ${g.sum}` : 'takes nothing: every number is bigger than the target';
+      if (g.sum === target) gtxt += ' and hits the target — lucky this time.';
+      else gtxt += `, stuck below ${target}. ${dpOk ? `The DP finds ${plus(run.pick)}.` : 'Here no subset works anyway.'}`;
+      greedyEl.innerHTML = gtxt;
+      k = 0;
+      show();
+    }
+    function show() {
+      const st = run.steps[k], last = run.steps.length - 1;
+      const fresh = new Set(k > 0 ? st.fresh : []);
+      cells.forEach((c, s) => {
+        c.className = 'ss-cell' + (st.can[s] ? ' on' : '') + (fresh.has(s) ? ' fresh' : '') + (s === target ? ' tgt' : '');
+      });
+      let t;
+      if (k === 0) t = 'Start: <code>can[0] = 1</code>. Only the sum 0 is reachable — by taking nothing.';
+      else {
+        const x = items[k - 1];
+        t = `Number ${k} of ${items.length} is <b class="k">${x}</b>. <code>can |= can &lt;&lt; ${x}</code>: every reachable sum s also makes s + ${x}. `;
+        t += st.fresh.length ? `New: ${st.fresh.join(', ')}.` : 'Nothing new: every sum it makes was reachable already.';
+        if (st.fresh.includes(target)) t += ` That reaches the target, ${target}.`;
+      }
+      if (k === last) t += run.pick ? ` Done: ${target} = ${run.pick.length ? plus(run.pick) : 'the empty subset'}.` : ` Done: no subset adds up to ${target}.`;
+      say.innerHTML = t;
+      grid.setAttribute('aria-label', `Reachable sums: ${cells.map((c, s) => (st.can[s] ? s : null)).filter((s) => s !== null).join(', ')}. Target ${target}: ${st.can[target] ? 'reachable' : 'not reachable yet'}.`);
+      count.textContent = `${k} / ${last}`;
+      btn('first').disabled = btn('prev').disabled = k === 0;
+      btn('next').disabled = btn('last').disabled = k === last;
+    }
+    const go = (j) => { if (!run) return; k = Math.max(0, Math.min(run.steps.length - 1, j)); show(); };
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const v = check(true);
+      if (v) start(v);
+      else (iItems.getAttribute('aria-invalid') === 'true' ? iItems : iTarget).focus();
+    });
+    [iItems, iTarget].forEach((el) => el.addEventListener('input', () => { if (shown) check(false); }));
+    box.addEventListener('click', (ev) => {
+      const p = ev.target.closest('[data-p]');
+      if (p) {
+        const [a, t] = p.dataset.p.split('|');
+        iItems.value = a; iTarget.value = t;
+        const v = check(true);
+        if (v) start(v);
+        return;
+      }
+      const b = ev.target.closest('[data-a]');
+      if (!b || !run) return;
+      if (b.dataset.a === 'first') go(0);
+      else if (b.dataset.a === 'prev') go(k - 1);
+      else if (b.dataset.a === 'next') go(k + 1);
+      else if (b.dataset.a === 'last') go(run.steps.length - 1);
+    });
+    box.addEventListener('keydown', (ev) => {
+      if (ev.target.tagName === 'INPUT') return;
+      if (ev.key === 'ArrowRight') { ev.preventDefault(); go(k + 1); }
+      else if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(k - 1); }
+    });
+    const v = check(false);
+    if (v) start(v);
+  }
+
+  function init() {
+    TT.buildSnippets();
+    nav();
+    quiz();
+    duo();
+    wall();
+    stepper();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

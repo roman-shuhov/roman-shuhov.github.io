@@ -298,7 +298,7 @@
   <header class="hero">
     <h1 class="glitch" data-text="TERMIT.DEV">TERMIT.DEV</h1>
     <p class="tagline">// root of the sandbox <span class="blink">▮</span></p>
-    <p class="status" id="status"><b>13</b> modules · <b>5</b> playable · <b>0</b> trackers</p>
+    <p class="status" id="status"><b>15</b> modules · <b>6</b> playable · <b>0</b> trackers</p>
   </header>
 
   <section class="terminal" id="terminal" aria-label="Interactive terminal">
@@ -310,7 +310,7 @@
   </section>
 
   <nav class="jump" aria-label="Sections">
-    <a href="#net">net</a><a href="#everyday">everyday</a><a href="#arcade">arcade</a><a href="#uplink">uplink</a>
+    <a href="#net">net</a><a href="#learn">learn</a><a href="#everyday">everyday</a><a href="#arcade">arcade</a><a href="#uplink">uplink</a>
   </nav>
 
   <section class="group" id="net" aria-labelledby="net-head">
@@ -339,6 +339,19 @@
         <h3>handshake</h3>
         <p>A playground for TLS. Turn the crank on RSA and Diffie–Hellman with numbers small enough to read,
           then run the real key schedule and tune a connection until it breaks.</p>
+        <span class="badge online">online</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="group" id="learn" aria-labelledby="learn-head">
+    <p class="sec-head" id="learn-head">== <b>learn</b> ==</p>
+    <div class="cards">
+      <a class="card" href="/graphs/" rel="noopener">
+        <h3>graphs</h3>
+        <span class="meta">bfs · dfs · topo sort · kruskal · prim · dijkstra</span>
+        <p>Six graph algorithms, step by step. Watch each one run on a small graph while its queue, stack or
+          heap fills and drains and the matching line of C++ lights up — then copy code that compiles as-is.</p>
         <span class="badge online">online</span>
       </a>
     </div>
@@ -439,6 +452,7 @@
     <p class="row">cobalt→ <a href="/cobalt/">termit.dev/cobalt</a></p>
     <p class="row">rome&nbsp;&nbsp;&nbsp;→ <a href="https://imperium-maris.com/">imperium-maris.com</a></p>
     <p class="row">f2ce&nbsp;&nbsp;&nbsp;→ <a href="/f2ce/">termit.dev/f2ce</a></p>
+    <p class="row">graphs→ <a href="/graphs/">termit.dev/graphs</a></p>
   </section>
 
   <footer>
@@ -639,6 +653,7 @@ const COMMANDS = {
     addLine('  <span class="bright">probe</span>       take a packet apart, byte by byte');
     addLine('  <span class="bright">trace</span>       see what a capture was actually doing');
     addLine('  <span class="bright">tls</span>         learn how https works, from the maths up');
+    addLine('  <span class="bright">graphs</span>      bfs, dfs, dijkstra and friends, step by step');
     addLine('  <span class="bright">pnw</span>         light rail and ferries, live, with delays');
     addLine('  <span class="bright">pounce</span>      hand the tablet to a cat');
     addLine('  <span class="bright">steppe</span>      pikes, muskets and windmills');
@@ -655,7 +670,7 @@ const COMMANDS = {
     addLine('  <span class="dim">…and a few that aren\u2019t listed. rabbit holes exist.</span>');
   },
   ls() {
-    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
+    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
   },
   chart() {
     addLine('→ <a href="https://chart.termit.dev" rel="noopener">https://chart.termit.dev</a> <span class="dim">// sankey diagram studio</span>');
@@ -674,6 +689,14 @@ const COMMANDS = {
     await typeLine('<span class="dim">releasing the bugs…</span>', 22);
     addLine('→ <a href="/pounce/">termit.dev/pounce</a> <span class="dim">// best played with claws</span>');
     setTimeout(() => { location.href = '/pounce/'; }, 1200);
+  },
+  async graphs(arg) {
+    const tabs = { bfs: 'bfs', dfs: 'dfs', topo: 'topo', toposort: 'topo', kruskal: 'kruskal', mst: 'kruskal', prim: 'prim', dijkstra: 'dijkstra' };
+    const tab = tabs[(arg || '').trim().toLowerCase()];
+    const url = '/graphs/' + (tab ? '#' + tab : '');
+    await typeLine('<span class="dim">sorting the vertices…</span>', 22);
+    addLine('→ <a href="' + url + '">termit.dev' + url + '</a> <span class="dim">// mind the cycles</span>');
+    setTimeout(() => { location.href = url; }, 1200);
   },
   async pnw() {
     await typeLine('<span class="dim">checking the boards…</span>', 22);
@@ -799,6 +822,9 @@ const ALIASES = { 'll': 'ls', 'ls projects': 'ls', 'open chart': 'chart', 'diagr
                   'banners': 'steppe', 'cossacks': 'steppe', 'козаки': 'steppe', 'pikes': 'steppe', 'muskets': 'steppe',
                   'tanks': 'cobalt', 'rts': 'cobalt', 'ore': 'cobalt', 'crawler': 'cobalt',
                   'imperium': 'rome', 'imperium maris': 'rome', './imperium': 'rome', 'maris': 'rome', 'spqr': 'rome', 'legion': 'rome', 'legions': 'rome', 'testudo': 'rome', 'carthage': 'rome', 'trireme': 'rome', 'galley': 'rome', 'рим': 'rome',
+                  'graph': 'graphs', './graphs': 'graphs', 'algorithms': 'graphs', 'algo': 'graphs', 'leetcode': 'graphs',
+                  'bfs': 'graphs bfs', 'dfs': 'graphs dfs', 'topo': 'graphs topo', 'toposort': 'graphs topo', 'topological sort': 'graphs topo',
+                  'kruskal': 'graphs kruskal', 'mst': 'graphs kruskal', 'prim': 'graphs prim', 'dijkstra': 'graphs dijkstra',
                   'f2ce': 'fallout', './f2ce': 'fallout', './steppe': 'steppe', './cobalt': 'cobalt', 'fallout2': 'fallout', 'fallout 2': 'fallout', 'vault': 'fallout', 'wasteland': 'fallout', 'pipboy': 'fallout' };
 
 function esc(s) {

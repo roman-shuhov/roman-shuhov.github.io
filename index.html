@@ -298,7 +298,7 @@
   <header class="hero">
     <h1 class="glitch" data-text="TERMIT.DEV">TERMIT.DEV</h1>
     <p class="tagline">// root of the sandbox <span class="blink">▮</span></p>
-    <p class="status" id="status"><b>16</b> modules · <b>6</b> playable · <b>0</b> trackers</p>
+    <p class="status" id="status"><b>17</b> modules · <b>6</b> playable · <b>0</b> trackers</p>
   </header>
 
   <section class="terminal" id="terminal" aria-label="Interactive terminal">
@@ -352,6 +352,14 @@
         <span class="meta">bfs · dijkstra · a* · floyd · mst · bridges</span>
         <p>Twelve graph algorithms, step by step. Watch each one run on a small graph while its queue, stack or
           heap fills and drains and the matching line of C++ lights up — then copy code that compiles as-is.</p>
+        <span class="badge online">online</span>
+      </a>
+      <a class="card" href="/dp/" rel="noopener">
+        <h3>dp</h3>
+        <span class="meta">knapsack · lcs · edit distance · best route</span>
+        <p>Dynamic programming, one cell at a time. Nine classics, from climbing stairs to burst balloons,
+          plus a Google onsite question: the most fun from N days of travel. Arrows show which cells each
+          value is built from, and the C++ is checked against brute force.</p>
         <span class="badge online">online</span>
       </a>
       <a class="card" href="/np/" rel="noopener">
@@ -461,6 +469,7 @@
     <p class="row">rome&nbsp;&nbsp;&nbsp;→ <a href="https://imperium-maris.com/">imperium-maris.com</a></p>
     <p class="row">f2ce&nbsp;&nbsp;&nbsp;→ <a href="/f2ce/">termit.dev/f2ce</a></p>
     <p class="row">graphs→ <a href="/graphs/">termit.dev/graphs</a></p>
+    <p class="row">dp&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/dp/">termit.dev/dp</a></p>
     <p class="row">np&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/np/">termit.dev/np</a></p>
   </section>
 
@@ -663,6 +672,7 @@ const COMMANDS = {
     addLine('  <span class="bright">trace</span>       see what a capture was actually doing');
     addLine('  <span class="bright">tls</span>         learn how https works, from the maths up');
     addLine('  <span class="bright">graphs</span>      twelve graph algorithms, step by step');
+    addLine('  <span class="bright">dp</span>          dynamic programming, one cell at a time');
     addLine('  <span class="bright">np</span>          hard problems, and what to do about them');
     addLine('  <span class="bright">pnw</span>         light rail and ferries, live, with delays');
     addLine('  <span class="bright">pounce</span>      hand the tablet to a cat');
@@ -680,7 +690,7 @@ const COMMANDS = {
     addLine('  <span class="dim">…and a few that aren\u2019t listed. rabbit holes exist.</span>');
   },
   ls() {
-    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">np/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
+    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">dp/</span>  <span class="bright">np/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
   },
   chart() {
     addLine('→ <a href="https://chart.termit.dev" rel="noopener">https://chart.termit.dev</a> <span class="dim">// sankey diagram studio</span>');
@@ -708,6 +718,17 @@ const COMMANDS = {
     const url = '/graphs/' + (tab ? '#' + tab : '');
     await typeLine('<span class="dim">sorting the vertices…</span>', 22);
     addLine('→ <a href="' + url + '">termit.dev' + url + '</a> <span class="dim">// mind the cycles</span>');
+    setTimeout(() => { location.href = url; }, 1200);
+  },
+  async dp(arg) {
+    const tabs = { climb: 'climb', stairs: 'climb', 'climbing stairs': 'climb', memo: 'climb', robber: 'robber', 'house robber': 'robber',
+                   coins: 'coins', 'coin change': 'coins', lis: 'lis', knapsack: 'knapsack', lcs: 'lcs',
+                   edit: 'edit', 'edit distance': 'edit', levenshtein: 'edit', balloons: 'balloons', 'burst balloons': 'balloons',
+                   stock: 'stock', cooldown: 'stock', route: 'route', 'best route': 'route', 'traveling route': 'route', google: 'route' };
+    const tab = tabs[(arg || '').trim().toLowerCase()];
+    const url = '/dp/' + (tab ? '#' + tab : '');
+    await typeLine('<span class="dim">filling in the table…</span>', 22);
+    addLine('→ <a href="' + url + '">termit.dev' + url + '</a> <span class="dim">// solve it once, remember it</span>');
     setTimeout(() => { location.href = url; }, 1200);
   },
   async np(arg) {
@@ -855,7 +876,12 @@ const ALIASES = { 'll': 'ls', 'ls projects': 'ls', 'open chart': 'chart', 'diagr
                   './np': 'np', 'p vs np': 'np', 'p=np': 'np', 'p = np': 'np', 'p != np': 'np', 'np-hard': 'np', 'np hard': 'np',
                   'np-complete': 'np', 'np complete': 'np', 'nphard': 'np', 'reduction': 'np',
                   'tsp': 'np tsp', 'salesman': 'np tsp', 'bitmask': 'np bitmask', 'bitmask dp': 'np bitmask', 'held-karp': 'np tsp',
-                  'knapsack': 'np knapsack', 'subset sum': 'np knapsack', 'meet in the middle': 'np mitm', 'mitm': 'np mitm',
+                  'subset sum': 'np knapsack', 'meet in the middle': 'np mitm', 'mitm': 'np mitm',
+                  './dp': 'dp', 'dynamic programming': 'dp', 'memoization': 'dp climb', 'memoisation': 'dp climb',
+                  'climbing stairs': 'dp climb', 'house robber': 'dp robber', 'coin change': 'dp coins', 'lis': 'dp lis',
+                  'longest increasing subsequence': 'dp lis', 'knapsack': 'dp knapsack', '0/1 knapsack': 'dp knapsack',
+                  'lcs': 'dp lcs', 'longest common subsequence': 'dp lcs', 'edit distance': 'dp edit', 'levenshtein': 'dp edit',
+                  'burst balloons': 'dp balloons', 'best route': 'dp route', 'traveling route': 'dp route', 'best traveling route': 'dp route',
                   'f2ce': 'fallout', './f2ce': 'fallout', './steppe': 'steppe', './cobalt': 'cobalt', 'fallout2': 'fallout', 'fallout 2': 'fallout', 'vault': 'fallout', 'wasteland': 'fallout', 'pipboy': 'fallout' };
 
 function esc(s) {

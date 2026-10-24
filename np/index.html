@@ -227,6 +227,50 @@ code, .k { color: var(--bright); }
 .gc.pick { cursor: pointer; }
 .gc.pick:hover rect { stroke: var(--dim); }
 
+/* recursion trees: calls not made yet, answers reused, answers recomputed */
+.nd.hid, .eg.hid { visibility: hidden; }
+.nd.hit .dot { stroke: #3ee8ff; fill: #06262b; stroke-dasharray: 4 3; }
+.nd.hit .lb { fill: #3ee8ff; }
+.nd.dup .dot { stroke: var(--red); fill: #2e0d0d; }
+.nd.dup .lb { fill: #ffb3b3; }
+.nd.dup.cur .dot { fill: var(--red); }
+.nd.dup.cur .lb { fill: #2a0606; }
+/* DP tables */
+.tc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.tc text { fill: var(--dim); text-anchor: middle; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tc.idle text { fill: #1b4d2e; }
+.tc.done rect { fill: #0b2615; stroke: #17603a; }
+.tc.done text { fill: var(--bright); }
+.tc.inp rect { fill: var(--panel); stroke: #155230; }
+.tc.inp text { fill: var(--text); }
+.tc.off rect { fill: transparent; stroke: #0a1d11; }
+.tc.off text { fill: #123a22; }
+.tc.dep rect { stroke: var(--amber); stroke-width: 2; }
+.tc.dep text { fill: var(--amber); }
+.tc.alt rect { stroke: #1e9e5c; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.tc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.tc.cur text { fill: #1a1100; font-weight: 700; }
+.tc.path rect { fill: #138a3e; stroke: var(--green); }
+.tc.path text { fill: #eafff0; font-weight: 700; }
+.tc.bad rect { stroke: var(--red); stroke-width: 2; }
+.tc.bad text { fill: var(--red); }
+.tch { fill: var(--dim); font-size: 12px; dominant-baseline: central; }
+.tch.hot { fill: var(--amber); font-weight: 700; }
+.dpa { fill: none; stroke: var(--amber); stroke-width: 2; }
+.dpa.alt { stroke: #2f9a5d; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.dpa-halo { fill: none; stroke: var(--bg); stroke-width: 5; opacity: .85; }
+.dpah path, path.dpah { fill: var(--amber); }
+.dpah.alt path, path.dpah.alt { fill: #2f9a5d; }
+/* tools: text inputs, a slider, inline errors */
+.tfield, .trange { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.tfield input { background: var(--bg); border: 1px solid var(--line); color: var(--bright); font-size: 12px; padding: 3px 7px; min-width: 0; }
+.tfield input:focus { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.tfield input[aria-invalid=true] { border-color: var(--red); }
+.trange output { color: var(--bright); font-weight: 700; display: inline-block; min-width: 1.4em; }
+.trange input { accent-color: var(--green); width: 110px; }
+.terr { color: #ff8f8f; flex-basis: 100%; }
+.terr:empty { display: none; }
+
 /* ---------- code ---------- */
 .pl-code { display: flex; flex-direction: column; }
 .code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -280,6 +324,11 @@ code, .k { color: var(--bright); }
 .compare th, .compare td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
 .compare th { color: var(--dim); font-weight: 400; }
 
+sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertical-align: baseline; }
+.recipe { margin: 0; display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: 7px 12px; max-width: 76ch; }
+.recipe dt { color: var(--amber); font-size: 12px; padding-top: 2px; }
+.recipe dd { margin: 0; }
+
 /* ---------- reference ---------- */
 .ref { border-top: 1px solid var(--line); margin-top: 26px; padding: 28px 0 10px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px 48px; }
 .ref h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
@@ -312,11 +361,10 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nd.cur .ring, .flow-dots, .intro h1 .cur { animation: none; }
-  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td { transition: none; }
+  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td, .tc rect { transition: none; }
 }
 
 /* ================================================= P vs NP page */
-sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertical-align: baseline; }
 .js-only { display: none; }
 .js .js-only { display: block; }
 .top .back + .back { margin-left: 4px; }
@@ -567,7 +615,8 @@ sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertica
   <div class="top-in">
     <a class="logo" href="./">P vs NP<small>// hard problems, and what to do about them</small></a>
     <span class="sp"></span>
-    <a class="back" href="/graphs/">graph algorithms</a>
+    <a class="back" href="/graphs/">graphs</a>
+    <a class="back" href="/dp/">dp</a>
     <a class="back" href="/">← termit.dev</a>
   </div>
 </header>
@@ -576,7 +625,7 @@ sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertica
 <div class="wrap">
   <section class="intro">
     <h1>Hard or easy? P vs NP for interviews<span class="cur" aria-hidden="true"></span></h1>
-    <p>In an interview, an NP-hard problem never means “find a polynomial algorithm”. It means: find the parameter that is small, and exploit it. That takes two skills. The first is telling a hard problem from an easy one that looks almost the same — one changed word often moves a problem across the line. The second is reading the constraints: n ≤ 20, n ≤ 40, values up to 10<sup>4</sup> each point at a specific technique. This page covers both, with C++ for every technique, tested against brute force. The graph algorithms it leans on have their own page: <a href="/graphs/">graph algorithms, step by step</a>.</p>
+    <p>In an interview, an NP-hard problem never means “find a polynomial algorithm”. It means: find the parameter that is small, and exploit it. That takes two skills. The first is telling a hard problem from an easy one that looks almost the same — one changed word often moves a problem across the line. The second is reading the constraints: n ≤ 20, n ≤ 40, values up to 10<sup>4</sup> each point at a specific technique. This page covers both, with C++ for every technique, tested against brute force. The graph algorithms it leans on have their own page, <a href="/graphs/">graph algorithms, step by step</a>, and so do the everyday DPs: <a href="/dp/">dynamic programming, step by step</a>.</p>
   </section>
 </div>
 
@@ -926,7 +975,7 @@ sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertica
     <div class="art">
       <div>
         <h3 id="h-pb-sums">Small values: DP over sums</h3>
-        <p>Subset sum is NP-complete, yet O(n·S) solves it, where S is the target. No contradiction: S is a number written in about log<sub>2</sub> S bits, so n·S is exponential in the length of the input. Algorithms like this are called pseudo-polynomial, and only <i>weakly</i> NP-hard problems have them — the knapsack family. TSP, bin packing and 3-partition are <i>strongly</i> NP-hard: no DP over numbers helps. Say this sentence in the interview; it is the difference between “I memorized a DP” and “I know why it works”.</p>
+        <p>Subset sum is NP-complete, yet O(n·S) solves it, where S is the target. No contradiction: S is a number written in about log<sub>2</sub> S bits, so n·S is exponential in the length of the input. Algorithms like this are called pseudo-polynomial, and only <i>weakly</i> NP-hard problems have them — the knapsack family. TSP, bin packing and 3-partition are <i>strongly</i> NP-hard: no DP over numbers helps. Say this sentence in the interview; it is the difference between “I memorized a DP” and “I know why it works”. The same table, filled in step by step: <a href="/dp/#knapsack">0/1 knapsack</a> and <a href="/dp/#coins">coin change</a>.</p>
         <p>With a bitset each item costs one shift and one OR over S bits. Step through it:</p>
         <div class="ss js-only" id="ss">
           <form class="ss-form" novalidate>
@@ -1094,7 +1143,7 @@ sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertica
 </div>
 </main>
 
-<footer><div class="wrap">no cookies · no trackers · every program on this page compiles and is tested against brute force · <a href="/graphs/">graph algorithms</a> · <a href="/">termit.dev</a></div></footer>
+<footer><div class="wrap">no cookies · no trackers · every program on this page compiles and is tested against brute force · <a href="/graphs/">graph algorithms</a> · <a href="/dp/">dynamic programming</a> · <a href="/">termit.dev</a></div></footer>
 
 <script type="text/plain" id="src-tsp">
 #include <algorithm>

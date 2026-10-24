@@ -1,0 +1,3217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DP — dynamic programming, step by step · termit.dev</title>
+<meta name="description" content="Dynamic programming step by step: climbing stairs, house robber, coin change, LIS, knapsack, LCS, edit distance, burst balloons, stock with cooldown and a Google onsite question, best traveling route — every table filled cell by cell next to C++ you can compile.">
+<meta property="og:title" content="DP — dynamic programming, step by step · termit.dev">
+<meta property="og:description" content="Ten DP problems, each table filled cell by cell next to the C++ that fills it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050805'/%3E%3Crect x='4' y='4' width='7' height='7' fill='%231e9e5c'/%3E%3Crect x='12.5' y='4' width='7' height='7' fill='%231e9e5c'/%3E%3Crect x='21' y='4' width='7' height='7' fill='%231e9e5c'/%3E%3Crect x='4' y='12.5' width='7' height='7' fill='%231e9e5c'/%3E%3Crect x='12.5' y='12.5' width='7' height='7' fill='%2300ff41'/%3E%3Crect x='21' y='12.5' width='7' height='7' fill='%23ffb000'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;0,800;1,400&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #050805;
+  --panel: #0a120c;
+  --panel-2: #071009;
+  --line: #103d22;
+  --green: #00ff41;
+  --bright: #b4ffcd;
+  --dim: #1e9e5c;
+  --faint: #0f5c33;
+  --amber: #ffb000;
+  --red: #ff5c5c;
+  --text: #a3e4b8;
+  --edge: #1d7444;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 70px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.7 var(--mono); min-height: 100vh; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+::selection { background: var(--green); color: #031007; }
+a { color: var(--green); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--green); }
+:focus-visible { outline: 1px solid var(--green); outline-offset: 2px; }
+button, select, input { font: inherit; }
+code, .k { color: var(--bright); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scanlines {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,.16) 3px);
+  mix-blend-mode: multiply;
+}
+
+/* ---------- header ---------- */
+.top { border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.logo { font-weight: 800; font-size: 16px; color: var(--bright); letter-spacing: .1em; text-decoration: none; }
+.logo small { color: var(--dim); font-weight: 400; font-size: 11px; letter-spacing: 0; margin-left: 8px; }
+.top .sp { flex: 1; }
+.back { color: var(--dim); font-size: 12px; text-decoration: none; }
+.back:hover { color: var(--green); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+.intro { padding: 30px 0 22px; }
+.intro h1 { margin: 0 0 10px; font-size: clamp(24px, 4.2vw, 34px); line-height: 1.2; font-weight: 800; color: var(--bright); letter-spacing: .01em; }
+.intro h1 .cur { display: inline-block; width: .55em; height: 1em; background: var(--green); vertical-align: -0.12em; margin-left: .15em; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.intro p { margin: 0; max-width: 78ch; }
+
+/* ---------- tabs ---------- */
+.tabs-bar { position: sticky; top: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tgroup { flex: none; display: flex; flex-direction: column; padding-top: 7px; }
+.tgroup + .tgroup { border-left: 1px solid var(--line); margin-left: 6px; padding-left: 6px; }
+.tglabel { font-size: 11px; color: var(--dim); padding: 0 12px; white-space: nowrap; }
+.tgtabs { display: flex; }
+.tab { appearance: none; background: none; border: 0; padding: 4px 12px 9px; cursor: pointer; text-align: left; color: var(--dim); white-space: nowrap; flex: none; }
+.tab b { display: block; font-size: 14px; font-weight: 700; color: var(--text); }
+.tab:hover b { color: var(--bright); }
+.tab:focus-visible { outline-offset: -3px; }
+.tab[aria-selected=true] { background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--green); }
+.tab[aria-selected=true] b { color: var(--green); }
+
+/* ---------- panel head ---------- */
+.panel { padding-bottom: 20px; }
+.ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 26px 0 8px; }
+.ph h2 { margin: 0; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.25; font-weight: 800; color: var(--bright); }
+.cx { color: var(--dim); font-size: 12px; }
+.cx b { color: var(--amber); font-weight: 700; }
+.lede { margin: 0 0 18px; max-width: 80ch; font-size: 14.5px; }
+
+/* ---------- player ---------- */
+.player { display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pl-stage, .pl-code, .snip { border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.pl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); min-height: 43px; }
+.pl-tools:empty { display: none; }
+.tool-src { color: var(--text); }
+.hint { color: var(--dim); }
+.tbtn { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--bright); padding: 3px 10px; cursor: pointer; font-size: 12px; }
+.tbtn:hover:not(:disabled) { border-color: var(--dim); }
+.tbtn:disabled { color: var(--faint); cursor: default; }
+.tbtn[aria-pressed=true] { border-color: var(--red); color: var(--red); }
+.seg { display: inline-flex; }
+.seg .tbtn + .tbtn { border-left: 0; }
+.seg .tbtn[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
+.pl-svgwrap { background: var(--bg); }
+.pl-svg { display: block; width: 100%; height: auto; }
+.pl-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.btn { appearance: none; display: grid; place-items: center; width: 34px; height: 30px; padding: 0; background: var(--panel); border: 1px solid var(--line); color: var(--bright); cursor: pointer; }
+.btn svg { width: 15px; height: 15px; fill: currentColor; }
+.btn:hover:not(:disabled) { border-color: var(--dim); }
+.btn:disabled { color: var(--faint); cursor: default; }
+.btn.play { width: 46px; border-color: var(--green); color: var(--green); }
+.btn.play svg { width: 17px; height: 17px; }
+.scrub { flex: 1 1 120px; min-width: 100px; accent-color: var(--green); margin: 0 6px; }
+.count { font-size: 12px; color: var(--dim); min-width: 4.8em; text-align: right; font-variant-numeric: tabular-nums; }
+.speed { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 4px 8px; cursor: pointer; }
+.pl-say { margin: 0; padding: 10px 14px; min-height: 5.4em; border-top: 1px solid var(--line); color: var(--bright); font-size: 13.5px; line-height: 1.6; }
+.pl-say::before { content: '> '; color: var(--green); }
+.n { display: inline-block; min-width: 1.75em; padding: 0 .3em; border: 1px solid var(--dim); border-radius: 1em; text-align: center; line-height: 1.35; font-weight: 700; color: var(--bright); }
+.pl-ds { border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: 12.5px; }
+.ds-row { display: grid; grid-template-columns: 8.4em minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 3px 0; }
+.ds-k { color: var(--dim); }
+.ds-v { min-width: 0; }
+.ds-note { color: var(--dim); font-size: 11px; margin-right: 6px; }
+.none { color: var(--faint); }
+.chip { display: inline-block; border: 1px solid var(--line); padding: 0 7px; margin: 2px 5px 2px 0; line-height: 21px; color: var(--bright); white-space: nowrap; }
+.chip i { font-style: normal; color: var(--dim); }
+.chip.front, .chip.top { border-color: var(--amber); color: var(--amber); }
+.chip.stale { color: var(--faint); border-style: dashed; text-decoration: line-through; }
+.chip.stale i { color: var(--faint); }
+.chip.e-cur { border-color: var(--amber); color: var(--amber); }
+.chip.e-ok { border-color: var(--green); color: var(--green); }
+.chip.e-no { border-color: var(--red); color: var(--red); text-decoration: line-through; }
+.chip.e-skip { color: var(--faint); border-style: dashed; }
+.chip.e-skip i { color: var(--faint); }
+.sep { color: var(--dim); margin: 0 4px 0 -1px; }
+.arr { border-collapse: collapse; font-size: 12px; }
+.arr th { color: var(--dim); font-weight: 400; padding: 0 2px; min-width: 2.35em; text-align: center; }
+.arr td { border: 1px solid var(--line); color: var(--bright); text-align: center; padding: 1px 3px; transition: color .3s, border-color .3s; }
+.arr td.fin, .arr td.root { color: var(--green); }
+.arr td.cur { background: rgba(255,176,0,.14); }
+.arr td.hot { color: var(--amber); border-color: var(--amber); }
+.ds-v:has(.arr) { overflow-x: auto; }
+.arr.mat th { padding: 0 6px; }
+.arr.mat td { min-width: 2.6em; }
+.arr.mat td.kk { background: rgba(255,176,0,.08); }
+.arr.mat td.diag { color: var(--dim); }
+.pl-legend { list-style: none; margin: 0; padding: 8px 14px 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 11.5px; color: var(--dim); }
+.pl-legend li { display: flex; align-items: center; }
+.pl-legend svg { width: 26px; height: 14px; margin-right: 6px; flex: none; overflow: visible; }
+.pl-legend .keys { margin-left: auto; color: var(--dim); opacity: .75; }
+
+/* ---------- graph svg ---------- */
+.pl-svg text { font-family: var(--mono); }
+.eg { fill: none; stroke: var(--edge); stroke-width: 2; transition: stroke .3s, stroke-width .3s; }
+.eg.tree { stroke: var(--green); stroke-width: 3.5; }
+.eg.tree.comp { stroke: var(--c); }
+.eg.fwd { stroke: var(--green); stroke-width: 2.2; }
+.eg.cand { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.eg.gone { stroke: #0f3a21; }
+.eg.bad { stroke: var(--red); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.eg.act, .eg.path { stroke: var(--amber); stroke-width: 4; }
+.eg.back { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 5 5; }
+.eg.bridge { stroke: var(--red); stroke-width: 4.5; }
+.lk { fill: none; stroke: #2f9a5d; stroke-width: 2.2; transition: stroke .3s; }
+.lk.hot { stroke: var(--amber); stroke-width: 3; }
+.lk.path { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 6 5; }
+.lkh path, path.lkh { fill: #2f9a5d; }
+.lkh.hot path, path.lkh.hot, .lkh.path path, path.lkh.path { fill: var(--amber); }
+.ah path { fill: var(--edge); }
+.ah-tree path, .ah-fwd path { fill: var(--green); }
+.ah-gone path { fill: #0f3a21; }
+.ah-bad path { fill: var(--red); }
+.ah-act path, .ah-path path, .ah-cand path, .fa path { fill: var(--amber); }
+.flow-base { fill: none; stroke: var(--amber); stroke-width: 3.5; opacity: .5; }
+.flow-dots { fill: none; stroke: #ffe2a0; stroke-width: 4; stroke-linecap: round; stroke-dasharray: .1 11; animation: flow .5s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -11.1; } }
+.nd .dot { fill: var(--bg); stroke: var(--edge); stroke-width: 2; transition: fill .3s, stroke .3s; }
+.nd .lb { fill: var(--dim); font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
+.nd.wait .dot { stroke: var(--amber); fill: #241a02; }
+.nd.wait .lb { fill: var(--amber); }
+.nd.cur .dot { stroke: var(--amber); fill: var(--amber); }
+.nd.cur .lb { fill: #1a1100; }
+.nd.done .dot { stroke: var(--green); fill: #08331a; }
+.nd.done .lb { fill: var(--bright); }
+.nd.bad .dot { stroke: var(--red); fill: #2e0d0d; }
+.nd.bad .lb { fill: var(--red); }
+.nd.comp .dot { stroke: var(--c); fill: var(--ct); }
+.nd.comp .lb { fill: var(--c); }
+.nd.cut .dot { stroke: var(--red); stroke-width: 3.5; }
+.nd.cut .lb { fill: #ffd0d0; }
+.nd .ring { fill: none; stroke: var(--amber); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.nd.cur .ring { animation: pulse 1.3s ease-out infinite; }
+@keyframes pulse { from { opacity: .85; transform: scale(.82); } to { opacity: 0; transform: scale(1.3); } }
+.nd .srcring { fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-dasharray: 3 3; opacity: 0; }
+.nd.src .srcring { opacity: 1; }
+.nd.pick { cursor: pointer; }
+.nd.pick:hover .dot { stroke-width: 3.2; }
+.nd.pick:focus { outline: none; }
+.nd.pick:focus-visible .srcring { opacity: 1; stroke: var(--green); stroke-dasharray: none; }
+.bd rect { fill: var(--panel); stroke: #155230; transition: stroke .3s; }
+.bd text { fill: var(--dim); font-size: 12px; text-anchor: middle; dominant-baseline: central; transition: fill .3s; }
+.bd.hot rect { stroke: var(--amber); }
+.bd.hot text { fill: var(--amber); }
+.wl rect { fill: var(--bg); stroke: #134a2a; transition: stroke .3s; }
+.wl text { fill: var(--dim); font-size: 12px; text-anchor: middle; dominant-baseline: central; transition: fill .3s; }
+.wl.tree rect { stroke: var(--green); }
+.wl.tree text { fill: var(--green); font-weight: 700; }
+.wl.tree.comp rect { stroke: var(--c); }
+.wl.tree.comp text { fill: var(--c); }
+.wl.act rect, .wl.path rect, .wl.cand rect { stroke: var(--amber); }
+.wl.act text, .wl.path text, .wl.cand text { fill: var(--amber); }
+.wl.bad rect { stroke: var(--red); }
+.wl.bad text { fill: var(--red); }
+.wl.gone text { fill: #1a5c35; }
+.wl.neg text { fill: #ff9a9a; }
+.wl.neg.tree text { fill: var(--green); }
+/* grid cells (A*) */
+.gc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.gc text { fill: var(--dim); font-size: 10.5px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.gc.wall rect { fill: #34413a; stroke: #4c5d53; }
+.gc.open rect { fill: #241a02; stroke: var(--amber); }
+.gc.open text { fill: var(--amber); }
+.gc.closed rect { fill: #0b2615; stroke: #17603a; }
+.gc.closed text { fill: #3fae6e; }
+.gc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.gc.cur text { fill: #1a1100; }
+.gc.path rect { fill: #138a3e; stroke: var(--green); }
+.gc.path text { fill: #eafff0; font-weight: 700; }
+.gc.sg text { font-size: 15px; font-weight: 800; fill: var(--bright); }
+.gc.sg rect { stroke: var(--green); stroke-width: 2; }
+.gc.pick { cursor: pointer; }
+.gc.pick:hover rect { stroke: var(--dim); }
+
+/* recursion trees: calls not made yet, answers reused, answers recomputed */
+.nd.hid, .eg.hid { visibility: hidden; }
+.nd.hit .dot { stroke: #3ee8ff; fill: #06262b; stroke-dasharray: 4 3; }
+.nd.hit .lb { fill: #3ee8ff; }
+.nd.dup .dot { stroke: var(--red); fill: #2e0d0d; }
+.nd.dup .lb { fill: #ffb3b3; }
+.nd.dup.cur .dot { fill: var(--red); }
+.nd.dup.cur .lb { fill: #2a0606; }
+/* DP tables */
+.tc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.tc text { fill: var(--dim); text-anchor: middle; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tc.idle text { fill: #1b4d2e; }
+.tc.done rect { fill: #0b2615; stroke: #17603a; }
+.tc.done text { fill: var(--bright); }
+.tc.inp rect { fill: var(--panel); stroke: #155230; }
+.tc.inp text { fill: var(--text); }
+.tc.off rect { fill: transparent; stroke: #0a1d11; }
+.tc.off text { fill: #123a22; }
+.tc.dep rect { stroke: var(--amber); stroke-width: 2; }
+.tc.dep text { fill: var(--amber); }
+.tc.alt rect { stroke: #1e9e5c; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.tc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.tc.cur text { fill: #1a1100; font-weight: 700; }
+.tc.path rect { fill: #138a3e; stroke: var(--green); }
+.tc.path text { fill: #eafff0; font-weight: 700; }
+.tc.bad rect { stroke: var(--red); stroke-width: 2; }
+.tc.bad text { fill: var(--red); }
+.tch { fill: var(--dim); font-size: 12px; dominant-baseline: central; }
+.tch.hot { fill: var(--amber); font-weight: 700; }
+.dpa { fill: none; stroke: var(--amber); stroke-width: 2; }
+.dpa.alt { stroke: #2f9a5d; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.dpa-halo { fill: none; stroke: var(--bg); stroke-width: 5; opacity: .85; }
+.dpah path, path.dpah { fill: var(--amber); }
+.dpah.alt path, path.dpah.alt { fill: #2f9a5d; }
+/* tools: text inputs, a slider, inline errors */
+.tfield, .trange { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.tfield input { background: var(--bg); border: 1px solid var(--line); color: var(--bright); font-size: 12px; padding: 3px 7px; min-width: 0; }
+.tfield input:focus { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.tfield input[aria-invalid=true] { border-color: var(--red); }
+.trange output { color: var(--bright); font-weight: 700; display: inline-block; min-width: 1.4em; }
+.trange input { accent-color: var(--green); width: 110px; }
+.terr { color: #ff8f8f; flex-basis: 100%; }
+.terr:empty { display: none; }
+
+/* ---------- code ---------- */
+.pl-code { display: flex; flex-direction: column; }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.code-bar .sp { flex: 1; }
+.fname { color: var(--bright); font-weight: 700; }
+.fname::before { content: '● '; color: var(--faint); }
+.cbtn { appearance: none; background: none; border: 1px solid var(--line); color: var(--dim); font-size: 11.5px; padding: 2px 9px; cursor: pointer; }
+.cbtn:hover { color: var(--green); border-color: var(--dim); }
+.code-body { position: relative; overflow: auto; max-height: 640px; padding: 8px 0; background: #030603; font-size: 12.5px; line-height: 1.62; scrollbar-color: var(--faint) transparent; }
+.cl { display: flex; width: max-content; min-width: 100%; padding-right: 16px; transition: background-color .25s; }
+.cl .no { flex: none; width: 3.4em; padding-right: 1.1em; text-align: right; color: #1b4d2e; user-select: none; -webkit-user-select: none; }
+.cl .tx { white-space: pre; color: #93d3a9; }
+.cl.on { background: rgba(255,176,0,.13); box-shadow: inset 3px 0 0 var(--amber); }
+.cl.on .no { color: var(--amber); }
+.cl.on .tx { color: #fff1cf; }
+.t-kw { color: var(--green); }
+.t-ty { color: #5fe3ff; }
+.t-st, .t-nu { color: var(--amber); }
+.t-cm { color: var(--dim); font-style: italic; }
+.t-pp { color: #c69cff; }
+.t-fn { color: var(--bright); }
+.cl.on .t-cm { color: #d9c189; }
+.code-run { border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: 12px; }
+.cmd { color: var(--dim); }
+.cmd b { color: var(--green); }
+.out { margin: 4px 0 0; color: var(--bright); white-space: pre-wrap; font: inherit; line-height: 1.55; }
+.mod { margin: 8px 0 0; color: var(--amber); font-size: 11.5px; }
+
+/* ---------- article ---------- */
+.art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 48px; margin-top: 34px; }
+.art section { min-width: 0; margin-bottom: 18px; }
+.art .wide { grid-column: 1 / -1; }
+.art h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.art h3::before { content: '== '; color: var(--faint); }
+.art h3::after { content: ' =='; color: var(--faint); }
+.art p { margin: 0 0 12px; max-width: 76ch; }
+.art ol { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+.art ol li { counter-increment: s; position: relative; padding-left: 2.6em; margin: 0 0 11px; max-width: 74ch; }
+.art ol li::before { content: counter(s); position: absolute; left: 0; top: .1em; width: 1.75em; height: 1.75em; border: 1.5px solid var(--green); border-radius: 50%; text-align: center; line-height: 1.6em; font-size: 12px; font-weight: 700; color: var(--green); }
+.art ul { list-style: none; margin: 0; padding: 0; }
+.art ul li { position: relative; padding-left: 1.5em; margin: 0 0 9px; max-width: 76ch; }
+.art ul li::before { content: '›'; position: absolute; left: .2em; color: var(--green); font-weight: 700; }
+.art .snip { margin: 4px 0 8px; }
+.art .snip .code-body { max-height: none; }
+.caption { color: var(--dim); font-size: 12.5px; }
+.practice li a { font-weight: 700; }
+.practice .num { color: var(--dim); display: inline-block; min-width: 3.4em; }
+.practice .why { color: var(--dim); }
+.tag { font-size: 11px; color: var(--dim); border: 1px solid var(--line); padding: 0 5px; margin-left: 4px; white-space: nowrap; }
+.compare { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.compare th, .compare td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
+.compare th { color: var(--dim); font-weight: 400; }
+
+sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertical-align: baseline; }
+.recipe { margin: 0; display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: 7px 12px; max-width: 76ch; }
+.recipe dt { color: var(--amber); font-size: 12px; padding-top: 2px; }
+.recipe dd { margin: 0; }
+
+/* ---------- reference ---------- */
+.ref { border-top: 1px solid var(--line); margin-top: 26px; padding: 28px 0 10px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px 48px; }
+.ref h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.ref h2::before { content: '== '; color: var(--faint); }
+.ref h2::after { content: ' =='; color: var(--faint); }
+.cheat { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cheat th, .cheat td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cheat th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.cheat td:nth-child(2) { color: var(--bright); white-space: nowrap; }
+.cheat td:nth-child(3) { color: var(--amber); white-space: nowrap; font-size: 12px; }
+.cheat a { color: var(--bright); }
+.words { margin: 0; }
+.words dt { color: var(--bright); font-weight: 700; margin-top: 10px; }
+.words dt:first-child { margin-top: 0; }
+.words dd { margin: 2px 0 0; }
+footer { border-top: 1px solid var(--line); margin-top: 30px; }
+footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
+
+@media (max-width: 1020px) {
+  .player, .art, .ref { grid-template-columns: minmax(0, 1fr); }
+  .code-body { max-height: 460px; }
+}
+@media (max-width: 560px) {
+  body { font-size: 13.5px; }
+  .wrap, .top-in { padding-left: 14px; padding-right: 14px; }
+  .tab { padding: 8px 13px 7px; }
+  .pl-legend .keys { display: none; }
+  .ds-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cheat td:nth-child(2), .cheat td:nth-child(3) { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd.cur .ring, .flow-dots, .intro h1 .cur { animation: none; }
+  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td, .tc rect { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="./">DP<small>// dynamic programming, step by step</small></a>
+    <span class="sp"></span>
+    <a class="back" href="/graphs/">graphs</a>
+    <a class="back" href="/np/">p vs np</a>
+    <a class="back" href="/">← termit.dev</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <section class="intro">
+    <h1>Dynamic programming, step by step<span class="cur" aria-hidden="true"></span></h1>
+    <p>Dynamic programming is recursion that writes its answers down. When a problem breaks into smaller versions of itself, and the same smaller versions keep coming back, solving each one once and storing it turns exponential work into a table filled in the right order. Each tab fills one table on a small example — the cells, the arrows to where each value came from, and the highlighted line of C++ move together — and every program compiles as-is. You can type your own input into any of them. The last tab is a Google onsite question solved the same way: <a href="#route">best traveling route</a>.</p>
+  </section>
+</div>
+
+<nav class="tabs-bar" aria-label="DP problems">
+  <div class="wrap">
+    <div class="tabs">
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">one index</span><div class="tgtabs" role="tablist" aria-label="one index">
+        <button class="tab" role="tab" id="t-climb" aria-controls="p-climb" aria-selected="true"><b>climbing stairs</b></button>
+        <button class="tab" role="tab" id="t-robber" aria-controls="p-robber" aria-selected="false" tabindex="-1"><b>house robber</b></button>
+        <button class="tab" role="tab" id="t-coins" aria-controls="p-coins" aria-selected="false" tabindex="-1"><b>coin change</b></button>
+        <button class="tab" role="tab" id="t-lis" aria-controls="p-lis" aria-selected="false" tabindex="-1"><b>lis</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">two indexes</span><div class="tgtabs" role="tablist" aria-label="two indexes">
+        <button class="tab" role="tab" id="t-knapsack" aria-controls="p-knapsack" aria-selected="false" tabindex="-1"><b>knapsack</b></button>
+        <button class="tab" role="tab" id="t-lcs" aria-controls="p-lcs" aria-selected="false" tabindex="-1"><b>lcs</b></button>
+        <button class="tab" role="tab" id="t-edit" aria-controls="p-edit" aria-selected="false" tabindex="-1"><b>edit distance</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">harder shapes</span><div class="tgtabs" role="tablist" aria-label="harder shapes">
+        <button class="tab" role="tab" id="t-balloons" aria-controls="p-balloons" aria-selected="false" tabindex="-1"><b>burst balloons</b></button>
+        <button class="tab" role="tab" id="t-stock" aria-controls="p-stock" aria-selected="false" tabindex="-1"><b>stock cooldown</b></button>
+      </div></div>
+      <div class="tgroup"><span class="tglabel" aria-hidden="true">google onsite</span><div class="tgtabs" role="tablist" aria-label="google onsite">
+        <button class="tab" role="tab" id="t-route" aria-controls="p-route" aria-selected="false" tabindex="-1"><b>best route</b></button>
+      </div></div>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+<noscript><p class="lede" style="margin-top:20px">The animations need JavaScript; the explanations below work without it.</p></noscript>
+
+<!-- ======================================================= climbing stairs -->
+<section class="panel" id="p-climb" role="tabpanel" aria-labelledby="t-climb">
+  <div class="ph"><h2>Climbing stairs: why the memo matters</h2><span class="cx"><b>O(1.6<sup>n</sup>)</b> calls → <b>O(n)</b> with a memo</span></div>
+  <p class="lede">LC 70 asks how many ways there are to climb n stairs, taking 1 or 2 at a time. The last move was either 1 stair or 2, so ways(n) = ways(n − 1) + ways(n − 2): a correct one-line recursion that is hopelessly slow, because it solves the same small problems again and again. Switch the memo off and on and watch the tree: the same answer from 25 calls, or from 11.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>ways(k)</code>: the number of ways to climb k stairs.</dd>
+        <dt>choice</dt><dd>The last move: 1 stair, leaving <code>ways(k - 1)</code>, or 2, leaving <code>ways(k - 2)</code>.</dd>
+        <dt>base</dt><dd><code>ways(0) = ways(1) = 1</code>.</dd>
+        <dt>order</dt><dd>Smaller k first. The recursion gets that by itself; a table gets it with a loop.</dd>
+        <dt>answer</dt><dd><code>ways(n)</code>.</dd>
+      </dl></section>
+      <section><h3>why the memo works</h3>
+        <p>The tree for ways(6) calls ways(4) twice, ways(3) three times and ways(2) five times — Fibonacci numbers again. Those repeats are <i>overlapping subproblems</i>, and ways(k) is the same number whoever asks for it, so it can be stored the first time and handed back after that. With the memo every ways(k) is worked out once, and the other calls for it return at once: 2n − 1 calls.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>Without the memo, the call count grows like the Fibonacci numbers themselves, about <b class="k">1.6<sup>n</sup></b>: ways(40) makes 331 million calls. With it, <b class="k">O(n)</b> calls and O(n) memory for the memo and the call stack. The loop below needs no recursion at all, and since it only ever reads the last two values, two variables are enough.</p>
+      </section>
+      <section><h3>without recursion</h3>
+        <div class="snip" data-src="snip-climb-table" data-name="climb_table.cpp"></div>
+        <p class="caption">Bottom-up fills every answer from the smallest up. It can't overflow the call stack, and it makes the memory easy to cut.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>A memo only works if a subproblem's answer is the same whoever asks. If it depends on the path taken so far, that part of the path belongs in the state.</li>
+        <li>The memo needs a “not computed yet” marker that can't be a real answer. 0 is safe here because ways(k) ≥ 1; for answers that can be 0, use −1.</li>
+        <li>Top-down (recursion + memo) only solves the subproblems it actually reaches; bottom-up solves all of them, in an order you choose.</li>
+        <li>The answers grow exponentially, so for big n problems ask for them modulo 10<sup>9</sup> + 7.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">70</span><a href="https://leetcode.com/problems/climbing-stairs/">Climbing Stairs</a> <span class="why">— this tab</span></li>
+        <li><span class="num">509</span><a href="https://leetcode.com/problems/fibonacci-number/">Fibonacci Number</a></li>
+        <li><span class="num">746</span><a href="https://leetcode.com/problems/min-cost-climbing-stairs/">Min Cost Climbing Stairs</a> <span class="why">— a min instead of a sum</span></li>
+        <li><span class="num">91</span><a href="https://leetcode.com/problems/decode-ways/">Decode Ways</a> <span class="why">— the same shape, with rules on each step</span></li>
+        <li><span class="num">62</span><a href="https://leetcode.com/problems/unique-paths/">Unique Paths</a> <span class="why">— the same idea on a grid</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= house robber -->
+<section class="panel" id="p-robber" role="tabpanel" aria-labelledby="t-robber" hidden>
+  <div class="ph"><h2>House robber: take it or leave it</h2><span class="cx"><b>O(n)</b> time · <b>O(1)</b> memory possible</span></div>
+  <p class="lede">LC 198: houses along a street hold some money, and robbing two neighbors sets off the alarm. Greedy fails — the richest house can block two good ones — but every house has only two options, and either one leaves a smaller copy of the same problem.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[i]</code>: the most money from the first i houses.</dd>
+        <dt>choice</dt><dd>Leave house i − 1: <code>dp[i - 1]</code>. Or rob it, so its left neighbor is left alone: <code>a[i - 1] + dp[i - 2]</code>.</dd>
+        <dt>base</dt><dd><code>dp[0] = 0</code>; for the first house, <code>dp[i - 2]</code> counts as 0.</dd>
+        <dt>order</dt><dd>Left to right.</dd>
+        <dt>answer</dt><dd><code>dp[n]</code>. Walk back to see which houses: where <code>dp[i]</code> differs from <code>dp[i - 1]</code>, house i − 1 was robbed.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>A best plan for the first i houses either robs house i − 1 or doesn't. If not, the rest of it is a best plan for i − 1 houses. If it does, the rest is a best plan for i − 2 houses. Only those totals matter, not how they were reached — that is <i>optimal substructure</i>, the second thing DP needs.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>One pass: <b class="k">O(n)</b>. Each dp[i] reads only the two before it, so two variables are enough for the total; naming the houses needs the whole array, or one bit per house.</p>
+      </section>
+      <section><h3>houses in a circle</h3>
+        <div class="snip" data-src="snip-robber-circle" data-name="robber_circle.cpp"></div>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Greedy gets this example wrong. Biggest first takes 7, then 6, then 4: 17. Every other house gives 12 or 14. The table finds 6 + 7 + 3 + 3 = 19.</li>
+        <li>When leaving and robbing tie, either is right; this walk back prefers leaving.</li>
+        <li>A circle of houses (LC 213) is two streets: one without the first house, one without the last.</li>
+        <li>Houses on a tree (LC 337): keep two answers per node, with it and without it — the <a href="/np/#pb-tree">tree DP</a> on the P vs NP page.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">198</span><a href="https://leetcode.com/problems/house-robber/">House Robber</a> <span class="why">— this tab</span></li>
+        <li><span class="num">213</span><a href="https://leetcode.com/problems/house-robber-ii/">House Robber II</a> <span class="why">— a circle</span></li>
+        <li><span class="num">337</span><a href="https://leetcode.com/problems/house-robber-iii/">House Robber III</a> <span class="why">— a tree</span></li>
+        <li><span class="num">740</span><a href="https://leetcode.com/problems/delete-and-earn/">Delete and Earn</a> <span class="why">— bucket the values, then rob</span></li>
+        <li><span class="num">2140</span><a href="https://leetcode.com/problems/solving-questions-with-brainpower/">Solving Questions With Brainpower</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= coin change -->
+<section class="panel" id="p-coins" role="tabpanel" aria-labelledby="t-coins" hidden>
+  <div class="ph"><h2>Coin change: the fewest coins</h2><span class="cx"><b>O(amount × coins)</b> time · <b>O(amount)</b> memory</span></div>
+  <p class="lede">LC 322: pay an amount with as few coins as possible, using each coin value as often as you like. Biggest coin first works for real currencies but not in general: with coins 1, 3 and 4 it pays 6 as 4 + 1 + 1, while 3 + 3 needs two.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[a]</code>: the fewest coins that pay exactly a.</dd>
+        <dt>choice</dt><dd>The last coin paid, c. Then <code>a - c</code> is left, paid the same way: <code>dp[a - c] + 1</code>.</dd>
+        <dt>base</dt><dd><code>dp[0] = 0</code>; every other amount starts at ∞, “can't pay it”.</dd>
+        <dt>order</dt><dd>Amounts upward.</dd>
+        <dt>answer</dt><dd><code>dp[amount]</code>, or −1 if it stayed ∞.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>Take the last coin off a best way to pay a: what's left is a best way to pay a − c, or there would be a cheaper way to pay a. So trying every coin as the last one, on top of an amount that is already solved, can't miss the best.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>amount × coins steps. The amount is a number, not a count of things, so this is <i>pseudo-polynomial</i>: fine up to 10<sup>4</sup>–10<sup>5</sup>, hopeless at 10<sup>18</sup>. The <a href="/np/#pb-sums">P vs NP page</a> explains why that matters.</p>
+      </section>
+      <section><h3>counting the ways instead</h3>
+        <div class="snip" data-src="snip-coin-ways" data-name="coin_ways.cpp"></div>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Use a big “∞” that has room: with INT_MAX, <code>dp[a - c] + 1</code> overflows. INT_MAX / 2 is safe.</li>
+        <li>Combinations (LC 518) and orderings (LC 377) differ only in which loop is outside: coins outside counts 1 + 2 once, amounts outside counts 1 + 2 and 2 + 1.</li>
+        <li>To list the coins, walk back: any coin with <code>dp[a - c] + 1 == dp[a]</code> is a valid last coin.</li>
+        <li>Each coin once instead of unlimited? That is the 0/1 <a href="#knapsack">knapsack</a>.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">322</span><a href="https://leetcode.com/problems/coin-change/">Coin Change</a> <span class="why">— this tab</span></li>
+        <li><span class="num">518</span><a href="https://leetcode.com/problems/coin-change-ii/">Coin Change II</a> <span class="why">— count combinations</span></li>
+        <li><span class="num">377</span><a href="https://leetcode.com/problems/combination-sum-iv/">Combination Sum IV</a> <span class="why">— count orderings</span></li>
+        <li><span class="num">279</span><a href="https://leetcode.com/problems/perfect-squares/">Perfect Squares</a> <span class="why">— the coins are 1, 4, 9, …</span></li>
+        <li><span class="num">983</span><a href="https://leetcode.com/problems/minimum-cost-for-tickets/">Minimum Cost For Tickets</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= LIS -->
+<section class="panel" id="p-lis" role="tabpanel" aria-labelledby="t-lis" hidden>
+  <div class="ph"><h2>Longest increasing subsequence</h2><span class="cx"><b>O(n²)</b> here · <b>O(n log n)</b> with binary search</span></div>
+  <p class="lede">LC 300: the longest strictly increasing run you can pick out of an array, keeping the order but skipping freely. Trying every subset is 2<sup>n</sup>. Asking “what is the longest run that ends right here?” at every position is n<sup>2</sup>.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>len[i]</code>: the longest increasing subsequence that ends with a[i].</dd>
+        <dt>choice</dt><dd>Which earlier, smaller a[j] comes right before it: <code>len[j] + 1</code>. <code>prev[i]</code> remembers that j.</dd>
+        <dt>base</dt><dd><code>len[i] = 1</code>: a[i] on its own.</dd>
+        <dt>order</dt><dd>Left to right.</dd>
+        <dt>answer</dt><dd>The largest <code>len[i]</code> anywhere — not the last one. Follow <code>prev[]</code> back to rebuild it.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>Take a longest run ending at a[i] and remove a[i]: what's left ends at some smaller a[j] before it, and it must be a longest run ending there — a longer one would make the original longer too. So <code>len[i]</code> is 1 + the best <code>len[j]</code> over the smaller values before it.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>Every i looks back at every j: about n<sup>2</sup>/2 comparisons, fine for a few thousand numbers. For 10<sup>5</sup>, keep for each length the smallest number a run of that length can end with, and binary-search where each new number goes:</p>
+        <div class="snip" data-src="snip-lis-fast" data-name="lis_fast.cpp"></div>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>The answer is the maximum over all i, not <code>len[n - 1]</code>: the longest run can end anywhere.</li>
+        <li>Strictly increasing uses <code>lower_bound</code> in the fast version; non-decreasing uses <code>upper_bound</code>.</li>
+        <li>The fast version's <code>tails</code> has the right length but usually isn't a real subsequence. To print one, store a parent index for every element.</li>
+        <li>Nesting in two dimensions (LC 354): sort by width, ties by height descending, then run LIS on the heights.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">300</span><a href="https://leetcode.com/problems/longest-increasing-subsequence/">Longest Increasing Subsequence</a> <span class="why">— this tab</span></li>
+        <li><span class="num">354</span><a href="https://leetcode.com/problems/russian-doll-envelopes/">Russian Doll Envelopes</a> <span class="why">— sort, then LIS</span></li>
+        <li><span class="num">673</span><a href="https://leetcode.com/problems/number-of-longest-increasing-subsequence/">Number of Longest Increasing Subsequence</a></li>
+        <li><span class="num">1671</span><a href="https://leetcode.com/problems/minimum-number-of-removals-to-make-mountain-array/">Minimum Number of Removals to Make Mountain Array</a> <span class="why">— LIS from both ends</span></li>
+        <li><span class="num">1964</span><a href="https://leetcode.com/problems/find-the-longest-valid-obstacle-course-at-each-position/">Find the Longest Valid Obstacle Course at Each Position</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= knapsack -->
+<section class="panel" id="p-knapsack" role="tabpanel" aria-labelledby="t-knapsack" hidden>
+  <div class="ph"><h2>0/1 knapsack</h2><span class="cx"><b>O(n × W)</b> time · <b>O(W)</b> memory with one row</span></div>
+  <p class="lede">Pack items with weights and values into a bag that holds weight W, each item at most once, for the most value. Packing by value per weight gets 8 here; the best is 9. Row by row, the table tries each item in every amount of room there could be.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[i][c]</code>: the most value from the first i items, with room c.</dd>
+        <dt>choice</dt><dd>Leave item i − 1: <code>dp[i - 1][c]</code>. Or pack it, if it fits: <code>v + dp[i - 1][c - w]</code>.</dd>
+        <dt>base</dt><dd>Row 0, no items yet: all 0.</dd>
+        <dt>order</dt><dd>Item by item; within a row, any order.</dd>
+        <dt>answer</dt><dd><code>dp[n][W]</code>. Walking back, a value that differs from the one above it means that item was packed.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>In a best packing of the first i items, the last one is either in or out. Out: the rest is a best packing of i − 1 items in the same room. In: the rest is a best packing of i − 1 items in the room it leaves. The row above has both, for every room.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>n × (W + 1) cells, O(1) each. W is a number, so this is pseudo-polynomial; the <a href="/np/#pb-sums">P vs NP page</a> explains why that doesn't make knapsack easy.</p>
+      </section>
+      <section><h3>one row</h3>
+        <div class="snip" data-src="snip-knap-row" data-name="knap_row.cpp"></div>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>With one row, go through the rooms <i>downward</i>. Upward reads values this item has already changed, and packs it again — that is the unbounded knapsack, <a href="#coins">coin change</a>.</li>
+        <li>“Exactly W” instead of “at most W”: start every room except 0 at −∞.</li>
+        <li>Room in the billions but few items: swap the roles (dp over value, keeping the least weight) or <a href="/np/#pb-mitm">meet in the middle</a>.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">416</span><a href="https://leetcode.com/problems/partition-equal-subset-sum/">Partition Equal Subset Sum</a> <span class="why">— values only</span></li>
+        <li><span class="num">494</span><a href="https://leetcode.com/problems/target-sum/">Target Sum</a></li>
+        <li><span class="num">474</span><a href="https://leetcode.com/problems/ones-and-zeroes/">Ones and Zeroes</a> <span class="why">— two budgets</span></li>
+        <li><span class="num">1049</span><a href="https://leetcode.com/problems/last-stone-weight-ii/">Last Stone Weight II</a></li>
+        <li><span class="num">879</span><a href="https://leetcode.com/problems/profitable-schemes/">Profitable Schemes</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= LCS -->
+<section class="panel" id="p-lcs" role="tabpanel" aria-labelledby="t-lcs" hidden>
+  <div class="ph"><h2>Longest common subsequence</h2><span class="cx"><b>O(n × m)</b> time · two rows for the length</span></div>
+  <p class="lede">LC 1143: the longest sequence of letters that appears, in order, in both strings — STONE and LONGEST share ONE. The table compares every prefix of one with every prefix of the other, and each cell only looks at its neighbors up and to the left.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[i][j]</code>: the LCS length of the first i letters of a and the first j of b.</dd>
+        <dt>choice</dt><dd>Same last letter: keep it, <code>dp[i - 1][j - 1] + 1</code>. Different: one of them is not in the answer, <code>max(dp[i - 1][j], dp[i][j - 1])</code>.</dd>
+        <dt>base</dt><dd>An empty prefix has nothing in common: row 0 and column 0 are 0.</dd>
+        <dt>order</dt><dd>Row by row, left to right.</dd>
+        <dt>answer</dt><dd><code>dp[n][m]</code>; walk back from the corner to spell it.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>If the last letters are equal, some longest common subsequence ends with that letter, so matching them loses nothing. If they differ, they can't both be the last letter of the same common subsequence, so dropping one — whichever leaves more — is safe.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>n × m cells, O(1) each. Each row only reads the one above, so the length needs two rows; spelling the answer needs the whole table, or Hirschberg's divide and conquer for O(n + m) memory.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Subsequence, not substring: letters may be skipped. For the longest common <i>substring</i>, a match gives <code>dp[i - 1][j - 1] + 1</code>, a mismatch gives 0, and the answer is the largest cell anywhere.</li>
+        <li>Off by one: the table is (n + 1) × (m + 1), and <code>a[i - 1]</code> is the i-th letter.</li>
+        <li>Many string questions are this table in disguise: the fewest deletions that make two strings equal (LC 583) is n + m − 2 × LCS.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">1143</span><a href="https://leetcode.com/problems/longest-common-subsequence/">Longest Common Subsequence</a> <span class="why">— this tab</span></li>
+        <li><span class="num">583</span><a href="https://leetcode.com/problems/delete-operation-for-two-strings/">Delete Operation for Two Strings</a></li>
+        <li><span class="num">712</span><a href="https://leetcode.com/problems/minimum-ascii-delete-sum-for-two-strings/">Minimum ASCII Delete Sum for Two Strings</a></li>
+        <li><span class="num">1092</span><a href="https://leetcode.com/problems/shortest-common-supersequence/">Shortest Common Supersequence</a> <span class="why">— walk the table back</span></li>
+        <li><span class="num">516</span><a href="https://leetcode.com/problems/longest-palindromic-subsequence/">Longest Palindromic Subsequence</a> <span class="why">— LCS with the reverse</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= edit distance -->
+<section class="panel" id="p-edit" role="tabpanel" aria-labelledby="t-edit" hidden>
+  <div class="ph"><h2>Edit distance</h2><span class="cx"><b>O(n × m)</b> time · two rows for the number</span></div>
+  <p class="lede">LC 72: the fewest one-letter inserts, deletes and replaces that turn one word into another — horse into ros takes three. It is the LCS table with costs: every cell is the cheapest of three ways to get there.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[i][j]</code>: the edits that turn the first i letters of a into the first j of b.</dd>
+        <dt>choice</dt><dd>Equal last letters: free, <code>dp[i - 1][j - 1]</code>. Otherwise 1 + the cheapest of replace (<code>dp[i - 1][j - 1]</code>), delete a's letter (<code>dp[i - 1][j]</code>), insert b's letter (<code>dp[i][j - 1]</code>).</dd>
+        <dt>base</dt><dd><code>dp[i][0] = i</code> deletes; <code>dp[0][j] = j</code> inserts.</dd>
+        <dt>order</dt><dd>Row by row.</dd>
+        <dt>answer</dt><dd><code>dp[n][m]</code>; walking back names the edits.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>Look at what happens to the last letters in a best edit script: a's last letter is deleted, or b's last letter is inserted, or one becomes the other (free if they are already equal). Each case leaves a smaller pair of prefixes to fix — as cheaply as possible.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>n × m cells, O(1) each; two rows if only the number is needed.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Equal letters cost 0 and go diagonally. Don't add 1 for them, and don't bother with the other two options there: keeping a matching letter never hurts.</li>
+        <li>Different costs per operation only change the three +1s.</li>
+        <li>“One edit apart?” (LC 161) needs no table: walk both strings once.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">72</span><a href="https://leetcode.com/problems/edit-distance/">Edit Distance</a> <span class="why">— this tab</span></li>
+        <li><span class="num">161</span><a href="https://leetcode.com/problems/one-edit-distance/">One Edit Distance</a></li>
+        <li><span class="num">1035</span><a href="https://leetcode.com/problems/uncrossed-lines/">Uncrossed Lines</a> <span class="why">— LCS again</span></li>
+        <li><span class="num">97</span><a href="https://leetcode.com/problems/interleaving-string/">Interleaving String</a></li>
+        <li><span class="num">115</span><a href="https://leetcode.com/problems/distinct-subsequences/">Distinct Subsequences</a> <span class="why">— count instead of minimize</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= burst balloons -->
+<section class="panel" id="p-balloons" role="tabpanel" aria-labelledby="t-balloons" hidden>
+  <div class="ph"><h2>Burst balloons: DP over intervals</h2><span class="cx"><b>O(n³)</b> time · <b>O(n²)</b> memory</span></div>
+  <p class="lede">LC 312: bursting a balloon pays its number times its two current neighbors, and then those neighbors become neighbors. Deciding what to burst <i>first</i> is a mess, because every burst changes who stands next to whom. Deciding what to burst <i>last</i> is clean: until then that balloon stays put and splits the row into two halves that never touch.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>dp[l][r]</code>: the most coins from bursting every balloon strictly between l and r, with l and r still standing.</dd>
+        <dt>choice</dt><dd>k, the last balloon burst in that gap: it pays <code>a[l] * a[k] * a[r]</code>, plus <code>dp[l][k]</code> and <code>dp[k][r]</code>.</dd>
+        <dt>base</dt><dd>Neighbors (r = l + 1) have nothing between them: 0. A 1 at each end acts as a wall.</dd>
+        <dt>order</dt><dd>By gap length, short gaps first.</dd>
+        <dt>answer</dt><dd><code>dp[0][n - 1]</code>.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>While k is still there, nothing on its left is ever next to anything on its right, so the two sides are separate problems. When k finally goes, its only neighbors can be l and r. Trying every k as the last one covers every possible order.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>About n<sup>2</sup>/2 gaps with up to n choices each: <b class="k">O(n³)</b>, 2.7·10<sup>7</sup> steps for LeetCode's n ≤ 300.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Fill by length, not row by row: <code>dp[l][r]</code> reads <code>dp[l][k]</code> and <code>dp[k][r]</code>, which are shorter gaps.</li>
+        <li>“Last, not first” is the whole trick, and it's the same one behind matrix-chain multiplication, polygon triangulation (LC 1039) and merging stones (LC 1000).</li>
+        <li>The interval shape in general: <code>dp[l][r]</code> over a range, filled by length, with a split point in the middle.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">312</span><a href="https://leetcode.com/problems/burst-balloons/">Burst Balloons</a> <span class="why">— this tab</span></li>
+        <li><span class="num">1039</span><a href="https://leetcode.com/problems/minimum-score-triangulation-of-polygon/">Minimum Score Triangulation of Polygon</a></li>
+        <li><span class="num">1000</span><a href="https://leetcode.com/problems/minimum-cost-to-merge-stones/">Minimum Cost to Merge Stones</a></li>
+        <li><span class="num">516</span><a href="https://leetcode.com/problems/longest-palindromic-subsequence/">Longest Palindromic Subsequence</a> <span class="why">— intervals, no split</span></li>
+        <li><span class="num">664</span><a href="https://leetcode.com/problems/strange-printer/">Strange Printer</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= stock with cooldown -->
+<section class="panel" id="p-stock" role="tabpanel" aria-labelledby="t-stock" hidden>
+  <div class="ph"><h2>Stock trading with a cooldown: DP over states</h2><span class="cx"><b>O(n)</b> time · <b>O(1)</b> memory</span></div>
+  <p class="lede">LC 309: buy and sell one share as often as you like, but after a sale you must sit out a day. One number per day can't say where you are — you might own a share, have just sold one, or be free to buy. Three numbers can, one per state, and each day they move along fixed arrows.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd>For each day, the best profit if you end it <b class="k">holding</b> a share, having <b class="k">sold</b> today, or <b class="k">resting</b> with no share and free to buy.</dd>
+        <dt>choice</dt><dd>hold: keep the share, or buy today out of rest. sold: sell the share held yesterday. rest: stay out, or cool down after yesterday's sale.</dd>
+        <dt>base</dt><dd>Before day 0, rest = 0 and the other two are impossible: −∞.</dd>
+        <dt>order</dt><dd>Day by day, all three states from yesterday's values.</dd>
+        <dt>answer</dt><dd><code>max(sold, rest)</code> on the last day — ending with a share is never best.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>Every legal sequence of trades is a walk through these three states, one step a day, and each state's best profit only depends on yesterday's three numbers. So the best over all walks can be carried forward a day at a time. The table is just the history of the three variables.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>Three numbers a day: <b class="k">O(n)</b> time, and only yesterday's are needed, so <b class="k">O(1)</b> memory.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>Compute all three from yesterday before assigning any. Updating <code>hold</code> in place and then using it for <code>sold</code> would buy and sell on the same day.</li>
+        <li>Start the impossible states at −∞ — <code>INT_MIN / 2</code>, so that adding a price can't overflow — not at 0.</li>
+        <li>The whole stock series is this pattern with other state machines: at most k trades adds the trade count to the state; a fee is subtracted on each sale.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">309</span><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/">Best Time to Buy and Sell Stock with Cooldown</a> <span class="why">— this tab</span></li>
+        <li><span class="num">121</span><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/">Best Time to Buy and Sell Stock</a></li>
+        <li><span class="num">122</span><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/">Best Time to Buy and Sell Stock II</a></li>
+        <li><span class="num">714</span><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/">… with Transaction Fee</a></li>
+        <li><span class="num">188</span><a href="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/">Best Time to Buy and Sell Stock IV</a> <span class="why">— k trades</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= best traveling route -->
+<section class="panel" id="p-route" role="tabpanel" aria-labelledby="t-route" hidden>
+  <div class="ph"><h2>Best traveling route (Google onsite)</h2><span class="cx"><b>O(days × itineraries)</b> time · <b>O(days × places)</b> memory</span></div>
+  <p class="lede">From a <a href="https://leetcode.com/discuss/post/1717853/google-onsite-best-traveling-route-by-an-665u/">Google onsite question</a>: you have N days of vacation and a list of itineraries, each [from, to, fun]. Every day you take one itinerary that starts where you are — on day 1, any itinerary at all — and collect its fun, which can be negative. If no itinerary starts where you are, the trip is over and the remaining days give 0. What is the most fun you can have? Greedy does badly on this map: one 9 leads to place 3 and the −3 loop (0 in all), the other to place 4, where the trip ends after one day (9). The best plan pays −4 to get out of 3 and collects 22. The fix is to decide from the end: how much can the last d days still bring, standing at each place?</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>ask before you code</h3><ol>
+        <li><b class="k">Must you travel every day, or may you stop?</b> The post doesn't say, and with negative fun it changes the answer: 22 here if you must keep going, 24 if you may stop. The switch above runs either rule; the program prints both.</li>
+        <li><b class="k">May an itinerary be used twice?</b> Nothing forbids it, and the DP assumes yes. If each one could be used only once, the past would matter (which ones are left), and the problem becomes a longest-trail search — <a href="/np/">NP-hard</a> in general.</li>
+        <li><b class="k">How big is N?</b> Up to 10<sup>5</sup> or so: the table below. Up to 10<sup>9</sup>: the matrix trick at the end.</li>
+        <li><b class="k">The number, or the route too?</b> The table gives both.</li>
+      </ol></section>
+      <section><h3>the recipe</h3><dl class="recipe">
+        <dt>state</dt><dd><code>best[d][v]</code>: the most fun from the last d days, standing at v.</dd>
+        <dt>choice</dt><dd>Today's itinerary from v, then the best of the d − 1 days after it: <code>fun + best[d - 1][to]</code>. If you may stop, stopping (0) is one more option.</dd>
+        <dt>base</dt><dd><code>best[0][v] = 0</code>. A place with no itinerary stays 0: the trip is over.</dd>
+        <dt>order</dt><dd>d = 1, 2, …, N. Each row only reads the row before it.</dd>
+        <dt>answer</dt><dd>Day 1 may start anywhere, so the largest <code>best[N][v]</code> over the places that have an itinerary. Then walk forward, each day taking an itinerary that keeps the promise.</dd>
+      </dl></section>
+      <section><h3>why it works</h3>
+        <p>What the remaining days can bring depends only on where you stand and how many days are left — not on how you got there. Two different pasts that end at the same place with the same days left have the same best future, so <code>best[d][v]</code> is worked out once and shared. That is also why a −4 today is fine: <code>best[d - 1][to]</code> already knows it pays for itself.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>cost</h3>
+        <p>Each row looks at every itinerary once: <b class="k">O(N · E)</b>. Rows only read the row before, so two arrays hold the number; the full table here rebuilds the route. It is <a href="/graphs/#bellman">Bellman–Ford</a>'s round-by-round relaxation, maximizing instead of minimizing, for exactly N rounds — the same loop as LC 787, cheapest flights within k stops.</p>
+      </section>
+      <section><h3>follow-up: N = 10<sup>9</sup></h3>
+        <div class="snip" data-src="snip-route-big" data-name="route_big.cpp"></div>
+        <p class="caption">One day of the DP is a matrix product in which × becomes + and + becomes max. N days is M<sup>N</sup>, and squaring needs only log N products. The extra “trip over” place lets both rules use the same product.</p>
+      </section>
+      <section><h3>watch out</h3><ul>
+        <li>Under “keep going”, start each place's best at −∞, not 0. Otherwise a day with only negative options looks like a free day off.</li>
+        <li>Day 1 is different from the rest: the answer is a max over starting places, and only over places that have an itinerary.</li>
+        <li>N × the largest fun can pass 2<sup>31</sup>: use <code>long long</code>.</li>
+        <li>“Never take a negative itinerary” is also greedy, and also wrong here: the best trip takes the −4.</li>
+      </ul></section>
+      <section><h3>same shape</h3><ul class="practice">
+        <li><span class="num">787</span><a href="https://leetcode.com/problems/cheapest-flights-within-k-stops/">Cheapest Flights Within K Stops</a> <span class="why">— min instead of max</span></li>
+        <li><span class="num">935</span><a href="https://leetcode.com/problems/knight-dialer/">Knight Dialer</a> <span class="why">— count walks of length n</span></li>
+        <li><span class="num">576</span><a href="https://leetcode.com/problems/out-of-boundary-paths/">Out of Boundary Paths</a></li>
+        <li><span class="num">688</span><a href="https://leetcode.com/problems/knight-probability-in-chessboard/">Knight Probability in Chessboard</a></li>
+        <li><span class="num">1575</span><a href="https://leetcode.com/problems/count-all-possible-routes/">Count All Possible Routes</a></li>
+        <li><span class="num">1928</span><a href="https://leetcode.com/problems/minimum-cost-to-reach-destination-in-time/">Minimum Cost to Reach Destination in Time</a></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<section class="ref" aria-label="Reference">
+  <div>
+    <h2>which shape when</h2>
+    <table class="cheat">
+      <tr><th>the problem says</th><th>state</th><th>like</th></tr>
+      <tr><td>Count or optimize steps toward n</td><td>dp[k]</td><td><a href="#climb">climbing stairs</a></td></tr>
+      <tr><td>A row of things, each taken or not, neighbors interact</td><td>dp[i]</td><td><a href="#robber">house robber</a></td></tr>
+      <tr><td>Reach a total, pieces reusable</td><td>dp[total]</td><td><a href="#coins">coin change</a></td></tr>
+      <tr><td>Best subsequence of one array</td><td>dp[i], ending at i</td><td><a href="#lis">LIS</a></td></tr>
+      <tr><td>Items and a budget, each item once</td><td>dp[i][budget]</td><td><a href="#knapsack">knapsack</a></td></tr>
+      <tr><td>Two strings or two arrays</td><td>dp[i][j], prefixes</td><td><a href="#lcs">LCS</a>, <a href="#edit">edit distance</a></td></tr>
+      <tr><td>A range that gets split or merged</td><td>dp[l][r], by length</td><td><a href="#balloons">burst balloons</a></td></tr>
+      <tr><td>A few modes that switch over time</td><td>dp[day][mode]</td><td><a href="#stock">stock cooldown</a></td></tr>
+      <tr><td>Exactly k steps on a graph</td><td>dp[steps][node]</td><td><a href="#route">best route</a>, LC 787</td></tr>
+      <tr><td>Which items are used so far</td><td>dp[mask]</td><td><a href="/np/#pb-mask">bitmask DP</a></td></tr>
+      <tr><td>A tree</td><td>dp[node][flag]</td><td><a href="/np/#pb-tree">tree DP</a></td></tr>
+      <tr><td>A DAG</td><td>topological order</td><td><a href="/graphs/#topo">topo sort</a></td></tr>
+    </table>
+  </div>
+  <div>
+    <h2>the recipe</h2>
+    <dl class="words">
+      <dt>1 · state</dt><dd>The least information that decides a subproblem's answer. Count its values now: that count is the size of the table.</dd>
+      <dt>2 · choice</dt><dd>The last decision, and the smaller state each option leaves. The recurrence takes the best (or the sum) over options.</dd>
+      <dt>3 · base</dt><dd>The states small enough to answer directly — and a value for “impossible”.</dd>
+      <dt>4 · order</dt><dd>Every state after the ones it reads: recursion with a memo, or loops over the table.</dd>
+      <dt>5 · cost</dt><dd>States × work per state. Polynomially many states: polynomial time. 2<sup>n</sup> states: see <a href="/np/">P vs NP</a>.</dd>
+      <dt>words</dt><dd><i>Overlapping subproblems</i>: the same state is reached many ways. <i>Optimal substructure</i>: a best answer is built from best answers to the smaller states. <i>Memoization</i> is top-down; <i>tabulation</i> is bottom-up.</dd>
+    </dl>
+  </div>
+</section>
+</div>
+</main>
+
+<footer><div class="wrap">no cookies · no trackers · every program on this page compiles and is tested against brute force · <a href="/graphs/">graph algorithms</a> · <a href="/np/">p vs np</a> · <a href="/">termit.dev</a></div></footer>
+
+<script type="text/plain" id="src-climb">
+#include <iostream>
+#include <vector>
+using namespace std;
+
+long long calls = 0;  // how many times ways() runs
+
+// LC 70: how many ways are there to climb n stairs, taking
+// 1 or 2 at a time? The last move was 1 or 2 stairs, so
+// ways(n) = ways(n - 1) + ways(n - 2).
+long long ways(int n, vector<long long>& memo, bool useMemo) {
+    ++calls;                                                  //@call
+    if (n <= 1) return 1;          // 0 or 1 stairs: one way  //@base
+    if (useMemo && memo[n]) return memo[n];  // known: reuse  //@hit
+    long long r = ways(n - 1, memo, useMemo)   // last move 1 //@left
+                + ways(n - 2, memo, useMemo);  // last move 2 //@right
+    return memo[n] = r;            // remember the answer     //@store
+}
+
+int main() {
+    int n = 6;
+    for (bool useMemo : {false, true}) {
+        vector<long long> memo(n + 1, 0);
+        calls = 0;
+        long long w = ways(n, memo, useMemo);
+        cout << (useMemo ? "with memo:    " : "without memo: ")
+             << "ways(" << n << ") = " << w << ", " << calls
+             << " calls\n";
+    }
+}
+</script>
+<script type="text/plain" id="out-climb">
+without memo: ways(6) = 13, 25 calls
+with memo:    ways(6) = 13, 11 calls
+</script>
+<script type="text/plain" id="src-robber">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// LC 198: rob houses along a street, never two neighbors.
+// dp[i] = the most money from the first i houses.
+vector<int> robTable(const vector<int>& a) {
+    int n = a.size();
+    vector<int> dp(n + 1, 0);       // dp[0]: no houses, 0  //@init
+    for (int i = 1; i <= n; ++i) {
+        int skip = dp[i - 1];                 // leave house i //@skip
+        int take = a[i - 1]                   // or rob it //@take
+                   + (i >= 2 ? dp[i - 2] : 0);              //@take
+        dp[i] = max(skip, take);                            //@pick
+    }
+    return dp;
+}
+
+// Walk back: dp[i] == dp[i - 1] means house i was left alone.
+vector<int> robbed(const vector<int>& a,
+                   const vector<int>& dp) {
+    vector<int> houses;
+    for (int i = a.size(); i >= 1;)                         //@back
+        if (dp[i] == dp[i - 1]) --i;                        //@back
+        else { houses.push_back(i - 1); i -= 2; }           //@back
+    reverse(houses.begin(), houses.end());
+    return houses;
+}
+
+int main() {
+    vector<int> a = {6, 1, 1, 7, 1, 3, 4, 3};
+    vector<int> dp = robTable(a);
+    cout << "most money: " << dp.back() << ", houses";
+    for (int h : robbed(a, dp)) cout << ' ' << h;
+    cout << '\n';
+}
+</script>
+<script type="text/plain" id="out-robber">
+most money: 19, houses 0 3 5 7
+</script>
+<script type="text/plain" id="src-coins">
+#include <climits>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+const int INF = INT_MAX / 2;  // "can't be paid"
+
+// LC 322: the fewest coins that make each amount up to
+// `amount`; every coin can be used again and again.
+// dp[a] = the fewest coins for a, INF if a can't be paid.
+vector<int> fewest(const vector<int>& coins, int amount) {
+    vector<int> dp(amount + 1, INF);
+    dp[0] = 0;                       // nothing to pay: 0 coins //@init
+    for (int a = 1; a <= amount; ++a)                       //@amount
+        for (int c : coins)          // c = the last coin paid  //@coin
+            if (c <= a && dp[a - c] + 1 < dp[a])            //@coin
+                dp[a] = dp[a - c] + 1;                      //@better
+    return dp;
+}
+
+// Walk back: any coin c with dp[a - c] + 1 == dp[a] will do.
+vector<int> paid(const vector<int>& coins,
+                 const vector<int>& dp, int amount) {
+    vector<int> used;
+    for (int a = amount; a > 0;)                            //@back
+        for (int c : coins)                                 //@back
+            if (c <= a && dp[a - c] + 1 == dp[a]) {         //@back
+                used.push_back(c);
+                a -= c;
+                break;
+            }
+    return used;
+}
+
+int main() {
+    vector<int> coins = {1, 3, 4};
+    int amount = 6;
+    vector<int> dp = fewest(coins, amount);
+    if (dp[amount] == INF) { cout << "-1\n"; return 0; }  //@none
+    cout << "fewest coins: " << dp[amount] << ",";
+    for (int c : paid(coins, dp, amount)) cout << ' ' << c;
+    cout << '\n';
+}
+</script>
+<script type="text/plain" id="out-coins">
+fewest coins: 2, 3 3
+</script>
+<script type="text/plain" id="src-lis">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// LC 300: the longest strictly increasing subsequence.
+// len[i] = the longest one that ends with a[i], and prev[i] is
+// the index before i in it (-1: a[i] starts it).
+int lis(const vector<int>& a, vector<int>& len,
+        vector<int>& prev) {
+    int n = a.size(), best = 0;
+    len.assign(n, 1);                    // a[i] on its own //@init
+    prev.assign(n, -1);                                     //@init
+    for (int i = 0; i < n; ++i) {
+        for (int j = 0; j < i; ++j)   // a[i] right after a[j]?
+            if (a[j] < a[i] && len[j] + 1 > len[i]) {       //@scan
+                len[i] = len[j] + 1;                        //@extend
+                prev[i] = j;                                //@extend
+            }
+        best = max(best, len[i]);                           //@best
+    }
+    return best;
+}
+
+// Walk back from the end of a longest one, through prev[].
+vector<int> oneLis(const vector<int>& a,
+                   const vector<int>& len,
+                   const vector<int>& prev) {
+    vector<int> seq;
+    int end = max_element(len.begin(), len.end())
+              - len.begin();
+    for (int i = end; i != -1; i = prev[i])                 //@back
+        seq.push_back(a[i]);                                //@back
+    reverse(seq.begin(), seq.end());
+    return seq;
+}
+
+int main() {
+    vector<int> a = {10, 9, 2, 5, 3, 7, 101, 18};  // LC ex. 1
+    vector<int> len, prev;
+    cout << "longest: " << lis(a, len, prev) << ",";
+    for (int x : oneLis(a, len, prev)) cout << ' ' << x;
+    cout << '\n';
+}
+</script>
+<script type="text/plain" id="out-lis">
+longest: 4, 2 5 7 101
+</script>
+<script type="text/plain" id="src-knapsack">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+using Grid = vector<vector<int>>;
+
+// 0/1 knapsack: the most value that fits in capacity W, each
+// item packed at most once. dp[i][c] = the best value using
+// only the first i items, with room c.
+Grid pack(const vector<int>& wt, const vector<int>& val,
+          int W) {
+    int n = wt.size();
+    Grid dp(n + 1, vector<int>(W + 1, 0));                  //@init
+    for (int i = 1; i <= n; ++i)
+        for (int c = 0; c <= W; ++c) {
+            int w = wt[i - 1], v = val[i - 1];
+            dp[i][c] = dp[i - 1][c];    // leave item i out //@skip
+            if (w <= c)                 // or pack it
+                dp[i][c] = max(dp[i][c], dp[i - 1][c - w] + v); //@take
+        }
+    return dp;
+}
+
+// Walk back: a value that differs from the row above means
+// item i was packed.
+vector<int> packed(const vector<int>& wt, const Grid& dp,
+                   int W) {
+    vector<int> items;
+    for (int i = wt.size(), c = W; i >= 1; --i)             //@back
+        if (dp[i][c] != dp[i - 1][c]) {                     //@back
+            items.push_back(i - 1);
+            c -= wt[i - 1];
+        }
+    reverse(items.begin(), items.end());
+    return items;
+}
+
+int main() {
+    vector<int> wt = {1, 3, 4, 5}, val = {1, 4, 5, 7};
+    int W = 7;
+    Grid dp = pack(wt, val, W);
+    cout << "best value: " << dp.back()[W] << ", items";
+    for (int i : packed(wt, dp, W)) cout << ' ' << i;
+    cout << '\n';
+}
+</script>
+<script type="text/plain" id="out-knapsack">
+best value: 9, items 1 2
+</script>
+<script type="text/plain" id="src-lcs">
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+using Grid = vector<vector<int>>;
+
+// LC 1143: the longest subsequence that both strings contain.
+// dp[i][j] = its length for the first i letters of a and the
+// first j letters of b.
+Grid lcsTable(const string& a, const string& b) {
+    int n = a.size(), m = b.size();
+    Grid dp(n + 1, vector<int>(m + 1, 0));                  //@init
+    for (int i = 1; i <= n; ++i)
+        for (int j = 1; j <= m; ++j)
+            if (a[i - 1] == b[j - 1])     // same last letter:
+                dp[i][j] = dp[i - 1][j - 1] + 1;  // keep it //@match
+            else                    // or drop a letter of one
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]); //@drop
+    return dp;
+}
+
+// Walk back from the corner, the way each value was made.
+string common(const string& a, const string& b,
+              const Grid& dp) {
+    string s;
+    for (int i = a.size(), j = b.size(); i > 0 && j > 0;)   //@back
+        if (a[i - 1] == b[j - 1]) {                         //@back
+            s += a[i - 1];
+            --i, --j;
+        } else if (dp[i - 1][j] >= dp[i][j - 1]) --i;       //@back
+        else --j;                                           //@back
+    reverse(s.begin(), s.end());
+    return s;
+}
+
+int main() {
+    string a = "STONE", b = "LONGEST";
+    Grid dp = lcsTable(a, b);
+    cout << "longest common: " << dp[a.size()][b.size()]
+         << ", " << common(a, b, dp) << '\n';
+}
+</script>
+<script type="text/plain" id="out-lcs">
+longest common: 3, ONE
+</script>
+<script type="text/plain" id="src-edit">
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+using Grid = vector<vector<int>>;
+
+// LC 72: the fewest one-letter edits (insert, delete, replace)
+// that turn a into b. dp[i][j] = the cost of turning the first
+// i letters of a into the first j letters of b.
+Grid editTable(const string& a, const string& b) {
+    int n = a.size(), m = b.size();
+    Grid dp(n + 1, vector<int>(m + 1));
+    for (int i = 0; i <= n; ++i) dp[i][0] = i;  // delete all //@init
+    for (int j = 0; j <= m; ++j) dp[0][j] = j;  // insert all //@init
+    for (int i = 1; i <= n; ++i)
+        for (int j = 1; j <= m; ++j)
+            if (a[i - 1] == b[j - 1])
+                dp[i][j] = dp[i - 1][j - 1];  // same: free //@same
+            else
+                dp[i][j] = 1 + min({                        //@edit
+                    dp[i - 1][j - 1],  // replace           //@edit
+                    dp[i - 1][j],      // delete            //@edit
+                    dp[i][j - 1]});    // insert            //@edit
+    return dp;
+}
+
+// Walk back from the corner and name each edit on the way.
+vector<string> edits(const string& a, const string& b,
+                     const Grid& dp) {
+    vector<string> out;
+    for (int i = a.size(), j = b.size(); i > 0 || j > 0;) { //@back
+        if (i && j && a[i - 1] == b[j - 1] &&
+            dp[i][j] == dp[i - 1][j - 1]) {
+            --i, --j;  // kept as it is
+            continue;
+        }
+        if (i && j && dp[i][j] == dp[i - 1][j - 1] + 1) {   //@back
+            out.push_back(string("replace ") + a[i - 1] +
+                          " with " + b[j - 1]);
+            --i, --j;
+        } else if (i && dp[i][j] == dp[i - 1][j] + 1) {     //@back
+            out.push_back(string("delete ") + a[i - 1]);
+            --i;
+        } else {                                            //@back
+            out.push_back(string("insert ") + b[j - 1]);
+            --j;
+        }
+    }
+    reverse(out.begin(), out.end());
+    return out;
+}
+
+int main() {
+    string a = "horse", b = "ros";  // LC example 1
+    Grid dp = editTable(a, b);
+    cout << "edits: " << dp[a.size()][b.size()] << '\n';
+    for (const string& e : edits(a, b, dp))
+        cout << "  " << e << '\n';
+}
+</script>
+<script type="text/plain" id="out-edit">
+edits: 3
+  replace h with r
+  delete r
+  delete e
+</script>
+<script type="text/plain" id="src-balloons">
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// LC 312: burst every balloon. Bursting one pays
+// left * it * right, with its neighbors at that moment.
+int maxCoins(const vector<int>& nums) {
+    vector<int> a = {1};  // a 1 at each end, never burst
+    a.insert(a.end(), nums.begin(), nums.end());
+    a.push_back(1);
+    int n = a.size();
+    // dp[l][r] = the most coins from bursting all the balloons
+    // strictly between l and r, while l and r are still there.
+    vector<vector<int>> dp(n, vector<int>(n, 0));           //@init
+    for (int len = 2; len < n; ++len)      // short gaps first
+        for (int l = 0; l + len < n; ++l) {
+            int r = l + len;                                //@gap
+            for (int k = l + 1; k < r; ++k)  // k is burst LAST //@split
+                dp[l][r] = max(dp[l][r], dp[l][k]           //@split
+                               + a[l] * a[k] * a[r]         //@split
+                               + dp[k][r]);                 //@split
+        }
+    return dp[0][n - 1];                                    //@done
+}
+
+int main() {
+    cout << "most coins: " << maxCoins({3, 1, 5, 8}) << '\n';
+}
+</script>
+<script type="text/plain" id="out-balloons">
+most coins: 167
+</script>
+<script type="text/plain" id="src-stock">
+#include <algorithm>
+#include <climits>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// LC 309: buy and sell one share at a time, as often as you
+// like, but after a sale you must rest for a day. The best
+// profit so far, for each state you can end a day in:
+int maxProfit(const vector<int>& price) {
+    int hold = INT_MIN / 2;  // you own a share            //@init
+    int sold = INT_MIN / 2;  // sold today: rest tomorrow  //@init
+    int rest = 0;            // no share, free to buy      //@init
+    for (int p : price) {
+        int h = max(hold, rest - p);  // keep it, or buy    //@hold
+        int s = hold + p;             // sell the one held  //@sold
+        int r = max(rest, sold);      // wait, or cool down //@rest
+        hold = h, sold = s, rest = r;                       //@rest
+    }
+    return max(sold, rest);           // end without a share //@done
+}
+
+int main() {
+    vector<int> price = {1, 2, 3, 0, 2, 5, 1, 4};
+    cout << "best profit: " << maxProfit(price) << '\n';
+}
+</script>
+<script type="text/plain" id="out-stock">
+best profit: 6
+</script>
+<script type="text/plain" id="src-route">
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+using Trip = array<int, 3>;  // {from, to, fun}
+// out[v]: the itineraries that start at v, as {to, fun}
+using Out = vector<vector<array<int, 2>>>;
+using Table = vector<vector<long long>>;
+
+// Google onsite. Each day you take one itinerary that starts
+// where you are; on day 1, any itinerary at all. If none
+// starts there, the trip is over and later days give 0.
+// fun may be negative. mayStop: you may also end the trip
+// early, on any day.
+//
+// best[d][v] = the most fun from the last d days, at place v.
+Table bestFun(const Out& out, int days, bool mayStop) {
+    int n = out.size();
+    Table best(days + 1, vector<long long>(n, 0));          //@init
+    for (int d = 1; d <= days; ++d)                          //@day
+        for (int v = 0; v < n; ++v) {
+            if (out[v].empty()) continue;  // stuck: 0 now //@stuck
+            long long b = mayStop ? 0 : LLONG_MIN;  // stop: 0 //@place
+            for (auto [w, fun] : out[v])  // today's itinerary
+                b = max(b, fun + best[d - 1][w]);           //@try
+            best[d][v] = b;                                 //@set
+        }
+    return best;
+}
+
+// The route: start where best[days] is largest, then each day
+// take an itinerary that keeps the promise best[][] made.
+vector<int> plan(const Out& out, int days, bool mayStop,
+                 const Table& best) {
+    int n = out.size(), at = -1;
+    for (int v = 0; v < n; ++v)  // day 1: a place with a trip
+        if (!out[v].empty() &&
+            (at < 0 || best[days][v] > best[days][at]))
+            at = v;                                         //@start
+    if (at < 0 || days == 0) return {};
+    vector<int> route = {at};
+    for (int d = days; d >= 1 && !out[at].empty(); --d) {
+        if (mayStop && best[d][at] == 0) break;  // stop here //@walk
+        for (auto [w, fun] : out[at])   // a trip that keeps it
+            if (fun + best[d - 1][w] == best[d][at]) {      //@walk
+                at = w;
+                break;
+            }
+        route.push_back(at);                                //@walk
+    }
+    return route;
+}
+
+int main() {
+    int n = 5, days = 4;
+    vector<Trip> travel = {{0, 3, 9}, {0, 4, -4}, {1, 0, 8},
+                           {1, 3, 6}, {2, 0, 4}, {2, 1, 7},
+                           {2, 4, 9}, {3, 2, -4}, {3, 3, -3}};
+    Out out(n);
+    for (auto [u, v, fun] : travel) out[u].push_back({v, fun});
+    for (bool mayStop : {false, true}) {
+        Table best = bestFun(out, days, mayStop);
+        vector<int> route = plan(out, days, mayStop, best);
+        long long fun = route.empty() ? 0
+                                      : best[days][route[0]];
+        cout << (mayStop ? "may stop:   " : "must go on: ")
+             << fun << " fun, route";
+        for (int v : route) cout << ' ' << v;
+        cout << '\n';
+    }
+}
+</script>
+<script type="text/plain" id="out-route">
+must go on: 22 fun, route 1 0 3 2 4
+may stop:   24 fun, route 2 1 0 3
+</script>
+<script type="text/plain" id="snip-climb-table">
+// Bottom-up: the same recurrence, smallest answers first, so
+// every value is ready before it is needed. No recursion.
+long long climbTable(int n) {
+    vector<long long> dp(n + 2, 1);  // dp[0] = dp[1] = 1
+    for (int i = 2; i <= n; ++i) dp[i] = dp[i - 1] + dp[i - 2];
+    return dp[n];
+}
+
+// Only the last two values are ever read: O(1) memory.
+long long climbTwo(int n) {
+    long long prev = 1, cur = 1;  // ways(i - 1), ways(i)
+    for (int i = 2; i <= n; ++i) {
+        long long next = cur + prev;
+        prev = cur;
+        cur = next;
+    }
+    return cur;
+}
+</script>
+<script type="text/plain" id="snip-robber-circle">
+// LC 213: the houses stand in a circle, so the first and the
+// last are neighbors too and can't both be robbed. Solve the
+// street twice: without the last house, then without the
+// first.
+int robLine(const vector<int>& a, int from, int to) {
+    int skip = 0, take = 0;  // best with house i left / robbed
+    for (int i = from; i < to; ++i) {  // houses [from, to)
+        int t = skip + a[i];
+        skip = max(skip, take);
+        take = t;
+    }
+    return max(skip, take);
+}
+
+int robCircle(const vector<int>& a) {
+    int n = a.size();
+    if (n == 1) return a[0];
+    return max(robLine(a, 0, n - 1), robLine(a, 1, n));
+}
+</script>
+<script type="text/plain" id="snip-coin-ways">
+// LC 518: how many different multisets of coins make amount?
+// Coins in the OUTER loop count each combination once, in the
+// order of `coins`. Swap the loops and you count orderings
+// (1+2 and 2+1 apart) instead: that is LC 377.
+long long coinWays(const vector<int>& coins, int amount) {
+    vector<long long> ways(amount + 1, 0);
+    ways[0] = 1;  // pay nothing: one way
+    for (int c : coins)
+        for (int a = c; a <= amount; ++a)
+            ways[a] += ways[a - c];
+    return ways[amount];
+}
+</script>
+<script type="text/plain" id="snip-lis-fast">
+// O(n log n): tails[k] = the smallest last element of any
+// increasing subsequence of length k + 1 seen so far. It stays
+// sorted, so a binary search finds the place for each x.
+int lisFast(const vector<int>& a) {
+    vector<int> tails;
+    for (int x : a) {
+        auto it = lower_bound(tails.begin(), tails.end(), x);
+        if (it == tails.end()) tails.push_back(x);  // longer
+        else *it = x;  // a smaller ending for that length
+    }
+    return tails.size();
+}
+</script>
+<script type="text/plain" id="snip-knap-row">
+// One row is enough: row i only reads row i - 1. Going through
+// the capacities downward, dp[c - w] still holds the row-above
+// value when it is read, so each item is packed at most once.
+int packRow(const vector<int>& wt, const vector<int>& val,
+            int W) {
+    vector<int> dp(W + 1, 0);
+    for (size_t i = 0; i < wt.size(); ++i)
+        for (int c = W; c >= wt[i]; --c)
+            dp[c] = max(dp[c], dp[c - wt[i]] + val[i]);
+    return dp[W];
+}
+</script>
+<script type="text/plain" id="snip-route-big">
+// Follow-up: days up to 1e9. A day is a (max, +) matrix
+// product: M[u][v] = the most fun of one itinerary u -> v.
+// A place with no itinerary (every place, if you may stop)
+// gets a 0-fun step to an extra "trip over" place, which
+// loops to itself for 0. Squaring M doubles the days:
+// O(V^3 log days).
+using Mat = vector<vector<long long>>;
+const long long NONE = LLONG_MIN / 4;  // no way from u to v
+
+Mat mul(const Mat& A, const Mat& B) {
+    int n = A.size();
+    Mat C(n, vector<long long>(n, NONE));
+    for (int i = 0; i < n; ++i)
+        for (int k = 0; k < n; ++k) {
+            if (A[i][k] == NONE) continue;
+            for (int j = 0; j < n; ++j)
+                if (B[k][j] != NONE)
+                    C[i][j] = max(C[i][j], A[i][k] + B[k][j]);
+        }
+    return C;
+}
+
+long long bestFunBig(int n,
+                     const vector<array<int, 3>>& travel,
+                     long long days, bool mayStop) {
+    Mat M(n + 1, vector<long long>(n + 1, NONE));
+    vector<bool> has(n, false);
+    for (auto [u, v, fun] : travel) {
+        M[u][v] = max(M[u][v], (long long)fun);
+        has[u] = true;
+    }
+    for (int v = 0; v < n; ++v)
+        if (!has[v] || mayStop) M[v][n] = 0;  // n: trip over
+    M[n][n] = 0;
+    Mat R(n + 1, vector<long long>(n + 1, NONE));  // M^days
+    for (int i = 0; i <= n; ++i) R[i][i] = 0;      // "1"
+    for (; days > 0; days >>= 1, M = mul(M, M))
+        if (days & 1) R = mul(R, M);
+    long long best = NONE;
+    for (int u = 0; u < n; ++u)  // day 1: a place with a trip
+        if (has[u])
+            for (int v = 0; v <= n; ++v)
+                best = max(best, R[u][v]);
+    return best == NONE ? 0 : best;
+}
+</script>
+<script>
+/* Shared by both pages: the C++ listing renderer (syntax colors, line numbers,
+   //@ step markers stripped), copy and download buttons, and an SVG helper. */
+(function (root) {
+  'use strict';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // "//@name" at the end of a line marks it for step highlighting; the marker is not shown
+  function parseCode(raw) {
+    const lines = raw.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
+    const marks = {};
+    const clean = lines.map((l, i) => {
+      const m = l.match(/\s*\/\/@([\w,]+)\s*$/);
+      if (!m) return l.replace(/\s+$/, '');
+      m[1].split(',').forEach((k) => { (marks[k] = marks[k] || []).push(i); });
+      return l.slice(0, m.index).replace(/\s+$/, '');
+    });
+    return { lines: clean, marks, text: clean.join('\n') + '\n' };
+  }
+
+  const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline nullptr'.split(' '));
+  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack set map bitset Graph DSU Cell Item LowLink TreeNode'.split(' '));
+  function hl(line) {
+    if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
+    const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
+    let out = '', m;
+    while ((m = re.exec(line))) {
+      const t = m[0];
+      let c = '';
+      if (t.startsWith('//')) c = 't-cm';
+      else if (t[0] === '"' || t[0] === "'") c = 't-st';
+      else if (/^\d/.test(t)) c = 't-nu';
+      else if (/^[A-Za-z_]/.test(t)) {
+        if (KW.has(t)) c = 't-kw';
+        else if (TY.has(t)) c = 't-ty';
+        else if (/^[A-Z][A-Z0-9_]+$/.test(t)) c = 't-nu';
+        else if (/^\s*\(/.test(line.slice(re.lastIndex))) c = 't-fn';
+      }
+      out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
+    }
+    return out;
+  }
+  const linesHTML = (lines) => lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span><span class="tx">${hl(l) || ' '}</span></div>`).join('');
+
+  function copyText(text, btn) {
+    const done = () => { const o = btn.textContent; btn.textContent = 'copied'; setTimeout(() => { btn.textContent = o; }, 1400); };
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ }
+      ta.remove(); done();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function download(text, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function mk(tag, attrs, parent) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // <div class="snip" data-src="id" data-name="file.cpp" [data-out="id"]>: a listing
+  // with a copy button; with data-out it is a whole program, so it also gets a
+  // download button and the command + real output underneath
+  function buildSnippets() {
+    document.querySelectorAll('.snip[data-src]').forEach((box) => {
+      const code = parseCode(document.getElementById(box.dataset.src).textContent);
+      const name = box.dataset.name, outEl = box.dataset.out ? document.getElementById(box.dataset.out) : null;
+      const dl = outEl ? '<button class="cbtn" type="button" data-a="dl">download</button>' : '';
+      const run = outEl ? `<div class="code-run"><div class="cmd"><b>$</b> g++ -std=c++17 ${esc(name)} &amp;&amp; ./a.out</div><pre class="out">${esc(outEl.textContent.trim())}</pre></div>` : '';
+      box.innerHTML = `<div class="code-bar"><span class="fname">${esc(name)}</span><span class="sp"></span><button class="cbtn" type="button" data-a="copy">copy</button>${dl}</div><div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${esc(name)}">${linesHTML(code.lines)}</div>${run}`;
+      box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-a]');
+        if (!b) return;
+        if (b.dataset.a === 'copy') copyText(code.text, b);
+        else if (b.dataset.a === 'dl') download(code.text, name);
+      });
+    });
+  }
+
+  root.TT = { SVGNS, esc, parseCode, hl, linesHTML, copyText, download, mk, buildSnippets };
+})(window);
+</script>
+<script>
+/* Step generators for the DP page. No DOM here: each one runs exactly like the
+   C++ beside it (same loop order, same tie-breaks) and records a snapshot per
+   step: highlighted code lines, narration, a state panel, and either table
+   cells with dependency arrows or graph node / edge states. */
+(function (root) {
+  'use strict';
+
+  // ---------- little HTML builders ----------
+  const N = (x) => `<b class="n">${x}</b>`;
+  const V = (x) => (x === Infinity ? '∞' : x === -Infinity ? '−∞' : String(x).replace('-', '−'));
+  const P = (x) => (x < 0 ? `(${V(x)})` : V(x));  // after a + sign
+  const row = (k, v) => `<div class="ds-row"><span class="ds-k">${k}</span><span class="ds-v">${v}</span></div>`;
+  function chips(items, empty) {
+    if (!items.length) return `<span class="none">${empty || 'empty'}</span>`;
+    return items.map((it) => (typeof it === 'object' ? `<span class="chip ${it.c || ''}">${it.t}</span>` : `<span class="chip">${it}</span>`)).join('');
+  }
+  function arr(vals, cls, head) {
+    let h = '<table class="arr"><tr>';
+    vals.forEach((_, i) => { h += `<th>${head ? head[i] : i}</th>`; });
+    h += '</tr><tr>';
+    vals.forEach((v, i) => { h += `<td class="${(cls && cls[i]) || ''}">${v}</td>`; });
+    return h + '</tr></table>';
+  }
+  const list = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+
+  // ---------- recorders ----------
+  // a table: persistent cell classes (idle / done / inp / off / path) plus,
+  // for one step only, highlights (cur / dep / alt), arrows and hot headers
+  function table(R, C) {
+    const base = Array(R * C).fill('idle'), text = Array(R * C).fill('');
+    let over = {}, deps = [], hr = [], hc = [];
+    const steps = [], at = (r, c) => r * C + c;
+    return {
+      at, steps,
+      set(r, c, t, cls) { const k = at(r, c); text[k] = t === null ? '' : V(t); if (cls) base[k] = cls; },
+      cls(r, c, cls) { base[at(r, c)] = cls; },
+      mark(r, c, cls) { const k = at(r, c); over[k] = over[k] ? over[k] + ' ' + cls : cls; },
+      dep(a, b, cls) { deps.push([a, b, cls || 'pick']); },
+      heads(rs, cs) { hr = rs || []; hc = cs || []; },
+      snap(line, txt, panel, opt) {
+        steps.push({
+          line: Array.isArray(line) ? line : [line], text: txt, panel, fast: !!(opt && opt.fast),
+          cells: base.map((b, k) => (over[k] ? b + ' ' + over[k] : b)), ctext: text.slice(), deps, hr, hc,
+        });
+        over = {}; deps = []; hr = []; hc = [];
+      },
+    };
+  }
+  // a graph, in the format the player's graph view reads
+  function graphRec(n, m) {
+    const v = {
+      node: Array(n).fill('idle'), edge: Array(m).fill('idle'), badge: Array(n).fill(null),
+      hot: Array(n).fill(false), elabel: null, flow: null,
+    };
+    const steps = [];
+    function snap(line, text, panel, opt) {
+      steps.push({
+        line: Array.isArray(line) ? line : [line], text, panel, fast: !!(opt && opt.fast),
+        node: v.node.slice(), edge: v.edge.slice(), badge: v.badge.slice(), hot: v.hot.slice(),
+        ncol: Array(n).fill(null), ecol: Array(m).fill(null), flow: v.flow, layout: 'graph', order: null,
+        links: null, pos: null, elabel: v.elabel ? v.elabel.slice() : null, cells: null, ctext: null,
+      });
+      v.hot.fill(false);
+      v.flow = null;
+    }
+    return { v, steps, snap };
+  }
+
+  // ------------------------------------------------------- climbing stairs
+  // the recursion tree of ways(n), with or without the memo (climb.cpp)
+  function climb(p) {
+    const n = p.n, useMemo = p.memo === 'on';
+    const nodes = [], memoSim = Array(n + 1).fill(0), seen = Array(n + 1).fill(false);
+    (function sim(k, parent, depth) {
+      const id = nodes.length;
+      nodes.push({ arg: k, parent, depth, kids: [], kind: '', dup: !useMemo && k >= 2 && seen[k] });
+      if (parent >= 0) nodes[parent].kids.push(id);
+      if (k <= 1) { nodes[id].kind = 'base'; return 1; }
+      if (useMemo && memoSim[k]) { nodes[id].kind = 'hit'; return memoSim[k]; }
+      nodes[id].kind = 'calc';
+      const r = sim(k - 1, id, depth + 1) + sim(k - 2, id, depth + 1);
+      memoSim[k] = r; seen[k] = true;
+      return r;
+    })(n, -1, 0);
+    // leaves side by side in call order, parents centered over their children
+    let slot = 0;
+    const X = Array(nodes.length);
+    (function place(id) {
+      const nd = nodes[id];
+      if (!nd.kids.length) { X[id] = slot++; return; }
+      nd.kids.forEach(place);
+      X[id] = (X[nd.kids[0]] + X[nd.kids[nd.kids.length - 1]]) / 2;
+    })(0);
+    const maxD = Math.max(...nodes.map((d) => d.depth));
+    const pos = nodes.map((nd, i) => [slot > 1 ? 36 + (X[i] / (slot - 1)) * 568 : 320, 36 + (maxD ? nd.depth / maxD : 0) * 288]);
+    const edges = nodes.slice(1).map((nd, i) => [nd.parent, i + 1]);
+    const graph = { n: nodes.length, edges, pos, labels: nodes.map((d) => d.arg), bdir: nodes.map(() => 's'), directed: false };
+
+    const R = graphRec(nodes.length, edges.length), G = R.v;
+    G.node.fill('hid'); G.edge.fill('hid'); G.elabel = edges.map(() => null);
+    const memo = Array(n + 1).fill(0), stack = [];
+    let calls = 0, id = 0;
+    const st = (i, s) => s + (nodes[i].dup ? ' dup' : '');
+    const panel = (hotK) => row('call stack', chips(stack.map((x, i) => ({ t: `ways(${nodes[x].arg})`, c: i === stack.length - 1 ? 'top' : '' })), 'empty'))
+      + row('memo[]', arr(memo.map((x, k) => (k <= 1 || !x ? '·' : x)), memo.map((x, k) => (k === hotK ? 'hot' : x ? 'fin' : ''))))
+      + row('calls', `${calls}${useMemo ? '' : ' <span class="ds-note">memo is written, but never read</span>'}`);
+    function finish(i, val, s) {
+      stack.pop();
+      G.node[i] = st(i, s);
+      if (i > 0) { G.edge[i - 1] = 'tree'; G.elabel[i - 1] = String(val); }
+      if (stack.length) { const q = stack[stack.length - 1]; G.node[q] = st(q, 'cur'); }
+    }
+    function run(k, parent, side) {
+      const i = id++;
+      calls++;
+      stack.push(i);
+      G.node[i] = st(i, 'cur');
+      if (parent >= 0) { G.node[parent] = st(parent, 'wait'); G.edge[i - 1] = 'act'; }
+      const lines = parent >= 0 ? [side, 'call'] : ['call'];
+      const who = parent >= 0 ? `ways(${nodes[parent].arg}) calls ways(${k}) (last move ${side === 'left' ? '1 stair' : '2 stairs'})` : `main() calls ways(${k})`;
+      if (k <= 1) {
+        R.snap(lines.concat('base'), `${who}. ${k} stairs: exactly one way. Return 1.`, panel(), { fast: true });
+        finish(i, 1, 'done');
+        return 1;
+      }
+      if (useMemo && memo[k]) {
+        R.snap(lines.concat('hit'), `${who}. memo[${k}] = ${memo[k]} is already there: return it at once. The whole subtree under ways(${k}) is skipped.`, panel(k));
+        finish(i, memo[k], 'hit');
+        return memo[k];
+      }
+      const again = nodes[i].dup ? ` ways(${k}) was worked out before, but without the memo it starts again from scratch — the red nodes are repeated work.` : ` Not a base case${useMemo ? ' and not in the memo yet' : ''}: it needs ways(${k - 1}) and ways(${k - 2}).`;
+      R.snap(lines, who + '.' + again, panel());
+      const a = run(k - 1, i, 'left');
+      const b = run(k - 2, i, 'right');
+      memo[k] = a + b;
+      R.snap('store', `Back in ways(${k}): ways(${k - 1}) + ways(${k - 2}) = ${a} + ${b} = ${a + b}. Store it in memo[${k}] and return it.`, panel(k));
+      finish(i, a + b, 'done');
+      return a + b;
+    }
+    const total = run(n, -1, '');
+    const dups = nodes.filter((d) => d.dup).length;
+    R.snap('store', useMemo
+      ? `ways(${n}) = ${total} after ${calls} calls: each ways(k) is worked out once, and every other call for it (blue) is a memo hit. That is O(n) instead of O(φⁿ).`
+      : `ways(${n}) = ${total} after ${calls} calls; ${dups} of them (red) repeat work already done, and the count grows like the Fibonacci numbers themselves, about 1.6ⁿ. Switch the memo on to see the same answer from ${n <= 1 ? 1 : 2 * n - 1} calls.`, panel());
+    return { steps: R.steps, graph, result: { ways: total, calls } };
+  }
+
+  // ---------------------------------------------------------- house robber
+  function robber(p) {
+    const a = p.a, n = a.length, H = 0, D = 1;
+    const T = table(2, n + 1), at = T.at, dp = Array(n + 1).fill(0);
+    T.set(H, 0, '', 'off');
+    for (let i = 1; i <= n; i++) T.set(H, i, a[i - 1], 'inp');
+    let filled = 0;
+    const panel = (hot) => row('dp[]', arr(dp.map((x, i) => (i <= filled ? x : '·')), dp.map((_, i) => (i === hot ? 'hot' : i <= filled ? 'fin' : ''))));
+    T.set(D, 0, 0, 'done');
+    T.snap('init', 'dp[i] will be the most money from the first i houses. dp[0] = 0: with no houses, there is nothing to take.', panel(0));
+    for (let i = 1; i <= n; i++) {
+      const skip = dp[i - 1], take = a[i - 1] + (i >= 2 ? dp[i - 2] : 0);
+      T.mark(D, i, 'cur'); T.mark(D, i - 1, 'dep'); T.mark(H, i, 'dep');
+      T.dep(at(D, i - 1), at(D, i), 'alt'); T.dep(at(H, i), at(D, i), 'alt');
+      if (i >= 2) { T.mark(D, i - 2, 'dep'); T.dep(at(D, i - 2), at(D, i), 'alt'); }
+      T.heads([], [i]);
+      const takeTxt = i >= 2 ? `house ${i - 2} must then be left alone, so ${a[i - 1]} + dp[${i - 2}] = ${a[i - 1]} + ${dp[i - 2]} = ${take}` : `${take} (there is no house before it)`;
+      T.snap(['skip', 'take'], `House ${i - 1} holds ${a[i - 1]}. Leave it alone: keep dp[${i - 1}] = ${skip}. Rob it: ${takeTxt}.`, panel());
+      dp[i] = Math.max(skip, take); filled = i;
+      T.set(D, i, dp[i], 'done');
+      T.mark(D, i, 'cur');
+      const robbed = take > skip;
+      if (robbed) {
+        T.dep(at(H, i), at(D, i)); if (i >= 2) T.dep(at(D, i - 2), at(D, i));
+        T.dep(at(D, i - 1), at(D, i), 'alt');
+      } else T.dep(at(D, i - 1), at(D, i));
+      T.snap('pick', `dp[${i}] = max(${skip}, ${take}) = ${dp[i]}: ${robbed ? `rob house ${i - 1}` : skip === take ? 'a tie, so leave it (either way gives the same)' : `leave house ${i - 1} alone`}.`, panel(i));
+    }
+    const houses = [];
+    for (let i = n; i >= 1;) {
+      if (dp[i] === dp[i - 1]) {
+        T.mark(D, i, 'dep'); T.mark(D, i - 1, 'dep');
+        T.snap('back', `Walking back: dp[${i}] = dp[${i - 1}] = ${dp[i]}, so house ${i - 1} was not robbed. Step to ${i - 1}.`, panel(i), { fast: true });
+        i--;
+      } else {
+        houses.push(i - 1);
+        T.cls(H, i, 'inp path'); T.cls(D, i, 'done path');
+        T.snap('back', `dp[${i}] = ${dp[i]} ≠ dp[${i - 1}] = ${dp[i - 1]}: house ${i - 1} was robbed (${a[i - 1]}). Its neighbor was left, so jump to dp[${Math.max(0, i - 2)}].`, panel(i));
+        i -= 2;
+      }
+    }
+    houses.reverse();
+    T.snap('back', `Most money: ${dp[n]}, from houses ${list(houses.map(String))} (${houses.map((h) => a[h]).join(' + ')}). O(n) time, and only the last two dp values are ever read.`, panel(n));
+    return { steps: T.steps, table: { R: 2, C: n + 1, rowHead: ['a[i-1]', 'dp[i]'], colHead: dp.map((_, i) => i), arc: 'down', arcRoom: 40 }, result: { dp, houses } };
+  }
+
+  // ----------------------------------------------------------- coin change
+  function coins(p) {
+    const cs = p.coins, A = p.amount;
+    const T = table(1, A + 1), at = T.at, dp = Array(A + 1).fill(Infinity);
+    for (let a = 1; a <= A; a++) T.set(0, a, Infinity, 'idle');
+    dp[0] = 0;
+    T.set(0, 0, 0, 'done');
+    const panel = (a, c) => row('coins', chips(cs.map((x) => ({ t: x, c: x === c ? 'top' : '' }))))
+      + row('dp[]', arr(dp.map(V), dp.map((_, i) => (i === a ? 'hot' : i < a || (a === undefined && dp[i] < Infinity) ? 'fin' : ''))));
+    T.snap('init', `dp[a] will be the fewest coins that pay exactly a. dp[0] = 0; every other amount starts at ∞, "can't pay it yet".`, panel());
+    for (let a = 1; a <= A; a++) {
+      cs.forEach((c, ci) => {
+        const lines = ci === 0 ? ['amount', 'coin'] : ['coin'];
+        T.mark(0, a, 'cur'); T.heads([], [a]);
+        if (c > a) {
+          T.snap(lines, `Amount ${a}, coin ${c}: bigger than ${a}, so it can't be the last coin paid.`, panel(a, c), { fast: true });
+          return;
+        }
+        const cand = dp[a - c] + 1, better = cand < dp[a];
+        T.mark(0, a - c, 'dep');
+        T.dep(at(0, a - c), at(0, a), better ? 'pick' : 'alt');
+        const was = dp[a];
+        if (better) { dp[a] = cand; T.set(0, a, cand, 'done'); }
+        const why = dp[a - c] === Infinity ? `dp[${a - c}] = ∞: ${a - c} can't be paid, so neither can ${a} this way.`
+          : better ? `dp[${a - c}] + 1 = ${cand}, better than ${V(was)}: dp[${a}] = ${cand}.` : `dp[${a - c}] + 1 = ${cand}, no better than ${dp[a]}.`;
+        T.snap(better ? lines.concat('better') : lines, `Amount ${a}, last coin ${c}: pay ${c}, then ${a - c} is left. ${why}`, panel(a, c));
+      });
+      T.cls(0, a, 'done');
+    }
+    const used = [];
+    if (dp[A] < Infinity) {
+      for (let a = A; a > 0;) {
+        for (const c of cs) {
+          if (c <= a && dp[a - c] + 1 === dp[a]) {
+            T.cls(0, a, 'done path');
+            T.mark(0, a - c, 'dep'); T.dep(at(0, a - c), at(0, a));
+            T.snap('back', `Walking back from ${a}: coin ${c} works, since dp[${a - c}] + 1 = ${dp[a]}. Pay a ${c}; ${a - c} left.`, panel(a, c));
+            used.push(c); a -= c;
+            break;
+          }
+        }
+      }
+      T.cls(0, 0, 'done path');
+    }
+    const greedy = [];
+    let left = A;
+    for (const c of cs.slice().sort((x, y) => y - x)) while (c <= left) { greedy.push(c); left -= c; }
+    const gtxt = left ? `largest-first greedy gets stuck with ${left} left` : `largest-first greedy pays ${greedy.join(' + ')}, ${greedy.length} coin${greedy.length === 1 ? '' : 's'}`;
+    T.snap(dp[A] < Infinity ? 'back' : 'none', dp[A] < Infinity
+      ? `Fewest coins for ${A}: ${dp[A]} (${used.join(' + ')}). For comparison, ${gtxt}. O(amount × coins) time.`
+      : `dp[${A}] stayed ∞: no mix of these coins pays exactly ${A}, so the answer is −1.`, panel());
+    return { steps: T.steps, table: { R: 1, C: A + 1, rowHead: ['dp[a]'], colHead: dp.map((_, i) => i), arc: 'up', arcRoom: 62 }, result: { dp, used } };
+  }
+
+  // ------------------------------------------------- longest increasing run
+  function lis(p) {
+    const a = p.a, n = a.length, A = 0, P = 1, L = 2;
+    const T = table(3, n), at = T.at, len = Array(n).fill(1), prev = Array(n).fill(-1);
+    a.forEach((x, i) => { T.set(A, i, x, 'inp'); T.set(P, i, '−', 'idle'); T.set(L, i, 1, 'idle'); });
+    let best = 0, done = -1;
+    const panel = () => row('best', String(best)) + row('len[]', arr(len, len.map((_, i) => (i <= done ? 'fin' : ''))));
+    T.snap('init', 'len[i] will be the longest increasing subsequence that ends with a[i]. Every element starts as a run of its own: len = 1, prev = −1 (nothing before it).', panel());
+    for (let i = 0; i < n; i++) {
+      const smaller = [];
+      for (let j = 0; j < i; j++) {
+        if (a[j] < a[i]) {
+          smaller.push(j);
+          if (len[j] + 1 > len[i]) { len[i] = len[j] + 1; prev[i] = j; }
+        }
+      }
+      best = Math.max(best, len[i]); done = i;
+      T.set(L, i, len[i], 'done'); T.set(P, i, prev[i] < 0 ? '−' : prev[i], 'done');
+      T.mark(L, i, 'cur'); T.mark(A, i, 'dep'); T.heads([], [i]);
+      smaller.forEach((j) => { T.mark(A, j, 'alt'); T.dep(at(L, j), at(L, i), j === prev[i] ? 'pick' : 'alt'); });
+      if (prev[i] >= 0) T.mark(L, prev[i], 'dep');
+      const txt = smaller.length
+        ? `a[${i}] = ${a[i]} can follow any smaller value before it: ${smaller.map((j) => `${a[j]} (len ${len[j]})`).join(', ')}. The longest of those is ${a[prev[i]]}'s, so len[${i}] = ${len[prev[i]]} + 1 = ${len[i]}, prev[${i}] = ${prev[i]}.`
+        : `Nothing before a[${i}] = ${a[i]} is smaller${i ? '' : ' (it is the first)'}, so len[${i}] stays 1.`;
+      T.snap(smaller.length ? ['scan', 'extend', 'best'] : ['scan', 'best'], txt, panel());
+    }
+    let end = n ? 0 : -1;
+    len.forEach((x, i) => { if (x > len[end]) end = i; });
+    const seq = [];
+    for (let i = end; i !== -1; i = prev[i]) {
+      seq.push(a[i]);
+      T.cls(A, i, 'inp path'); T.cls(L, i, 'done path');
+      if (prev[i] >= 0) T.dep(at(L, prev[i]), at(L, i));
+      T.snap('back', i === end ? `Longest: ${best}, ending at a[${i}] = ${a[i]}. Follow prev[] back to rebuild it.` : `prev leads to a[${i}] = ${a[i]}.`, panel());
+    }
+    seq.reverse();
+    T.snap('back', `One longest increasing subsequence: ${seq.join(', ')}. This is O(n²); the snippet below gets O(n log n).`, panel());
+    return { steps: T.steps, table: { R: 3, C: n, rowHead: ['a[i]', 'prev[i]', 'len[i]'], colHead: a.map((_, i) => i), arc: 'down', arcRoom: 66 }, result: { len, prev, best, seq } };
+  }
+
+  // ------------------------------------------------------- 0/1 knapsack
+  function knapsack(p) {
+    const items = p.items, W = p.W, n = items.length;
+    const T = table(n + 1, W + 1), at = T.at;
+    const dp = Array.from({ length: n + 1 }, () => Array(W + 1).fill(0));
+    for (let c = 0; c <= W; c++) T.set(0, c, 0, 'done');
+    const panel = (i) => row('items', chips(items.map(([w, v], k) => ({ t: `${k}: w ${w}, v ${v}`, c: k === i - 1 ? 'top' : '' })))) + row('room', `0 … ${W}`);
+    T.snap('init', 'dp[i][c] will be the most value from the first i items with room c. Row 0, with no items yet, is all 0.', panel(0));
+    for (let i = 1; i <= n; i++) {
+      const [w, v] = items[i - 1];
+      for (let c = 0; c <= W; c++) {
+        const skip = dp[i - 1][c];
+        T.mark(i, c, 'cur'); T.mark(i - 1, c, 'dep'); T.heads([i], [c]);
+        if (w > c) {
+          dp[i][c] = skip;
+          T.set(i, c, skip, 'done');
+          T.dep(at(i - 1, c), at(i, c));
+          T.snap('skip', `Item ${i - 1} weighs ${w}, room ${c}: it doesn't fit. Copy dp[${i - 1}][${c}] = ${skip} from above.`, panel(i), { fast: true });
+          continue;
+        }
+        const take = dp[i - 1][c - w] + v, packed = take > skip;
+        dp[i][c] = Math.max(skip, take);
+        T.set(i, c, dp[i][c], 'done');
+        T.mark(i - 1, c - w, 'dep');
+        T.dep(at(i - 1, c), at(i, c), packed ? 'alt' : 'pick');
+        T.dep(at(i - 1, c - w), at(i, c), packed ? 'pick' : 'alt');
+        T.snap(['skip', 'take'], `Item ${i - 1} (weight ${w}, value ${v}), room ${c}. Leave it: dp[${i - 1}][${c}] = ${skip}. Pack it: ${v} + dp[${i - 1}][${c - w}] = ${v} + ${dp[i - 1][c - w]} = ${take}. dp[${i}][${c}] = ${dp[i][c]}${packed ? ', packed' : skip === take ? ', a tie' : ''}.`, panel(i));
+      }
+    }
+    const chosen = [];
+    for (let i = n, c = W; i >= 1; i--) {
+      const changed = dp[i][c] !== dp[i - 1][c];
+      T.cls(i, c, 'done path');
+      if (changed) {
+        const w = items[i - 1][0];
+        chosen.push(i - 1);
+        T.mark(i - 1, c - w, 'dep'); T.dep(at(i - 1, c - w), at(i, c));
+        T.snap('back', `dp[${i}][${c}] = ${dp[i][c]} differs from the ${dp[i - 1][c]} above it: item ${i - 1} was packed. ${c} − ${w} = ${c - w} room left.`, panel(i));
+        c -= w;
+      } else {
+        T.mark(i - 1, c, 'dep'); T.dep(at(i - 1, c), at(i, c));
+        T.snap('back', `dp[${i}][${c}] equals the value above it: item ${i - 1} was left out.`, panel(i), { fast: true });
+      }
+      if (i === 1) T.cls(0, c, 'done path');
+    }
+    chosen.reverse();
+    const ratio = items.map((it, k) => k).sort((x, y) => items[y][1] / items[y][0] - items[x][1] / items[x][0]);
+    let room = W, gv = 0;
+    ratio.forEach((k) => { if (items[k][0] <= room) { room -= items[k][0]; gv += items[k][1]; } });
+    T.snap('back', `Best value ${dp[n][W]}: items ${list(chosen.map(String)) || 'none'}. Packing by value per weight would get ${gv}${gv < dp[n][W] ? ' — greedy is wrong here' : ''}. O(n × W) time; W is a number, so this is pseudo-polynomial.`, panel());
+    return { steps: T.steps, table: { R: n + 1, C: W + 1, rowHead: ['–'].concat(items.map(([w, v]) => `${w}:${v}`)), colHead: dp[0].map((_, c) => c) }, result: { dp, chosen } };
+  }
+
+  // ------------------------------------------- longest common subsequence
+  function lcs(p) {
+    const a = p.a, b = p.b, n = a.length, m = b.length;
+    const T = table(n + 1, m + 1), at = T.at;
+    const dp = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+    for (let i = 0; i <= n; i++) T.set(i, 0, 0, 'done');
+    for (let j = 0; j <= m; j++) T.set(0, j, 0, 'done');
+    const panel = (i, j) => row('a', chips(a.split('').map((ch, k) => ({ t: ch, c: k === i - 1 ? 'top' : '' })))) + row('b', chips(b.split('').map((ch, k) => ({ t: ch, c: k === j - 1 ? 'top' : '' }))));
+    T.snap('init', `dp[i][j] will be the LCS length of the first i letters of ${a} and the first j of ${b}. An empty prefix has nothing in common: row 0 and column 0 are 0.`, panel());
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        T.mark(i, j, 'cur'); T.heads([i], [j]);
+        if (a[i - 1] === b[j - 1]) {
+          dp[i][j] = dp[i - 1][j - 1] + 1;
+          T.mark(i - 1, j - 1, 'dep'); T.dep(at(i - 1, j - 1), at(i, j));
+          T.set(i, j, dp[i][j], 'done');
+          T.snap('match', `${a[i - 1]} = ${b[j - 1]}: the same last letter, so keep it. dp[${i}][${j}] = dp[${i - 1}][${j - 1}] + 1 = ${dp[i][j]}.`, panel(i, j));
+        } else {
+          const up = dp[i - 1][j], left = dp[i][j - 1];
+          dp[i][j] = Math.max(up, left);
+          T.mark(i - 1, j, 'dep'); T.mark(i, j - 1, 'dep');
+          T.dep(at(i - 1, j), at(i, j), up >= left ? 'pick' : 'alt');
+          T.dep(at(i, j - 1), at(i, j), up >= left ? 'alt' : 'pick');
+          T.set(i, j, dp[i][j], 'done');
+          T.snap('drop', `${a[i - 1]} ≠ ${b[j - 1]}: one of them is not in the answer. Drop ${a[i - 1]}: ${up}; drop ${b[j - 1]}: ${left}. dp[${i}][${j}] = ${dp[i][j]}.`, panel(i, j), { fast: up === left && up === 0 });
+        }
+      }
+    }
+    let s = '';
+    T.cls(n, m, 'done path');
+    for (let i = n, j = m; i > 0 && j > 0;) {
+      if (a[i - 1] === b[j - 1]) {
+        s += a[i - 1];
+        T.cls(i - 1, j - 1, 'done path'); T.dep(at(i - 1, j - 1), at(i, j)); T.heads([i], [j]);
+        T.snap('back', `Walking back: ${a[i - 1]} matched here, so it is in the answer. Go diagonally.`, panel(i, j));
+        i--; j--;
+      } else if (dp[i - 1][j] >= dp[i][j - 1]) {
+        T.cls(i - 1, j, 'done path'); T.dep(at(i - 1, j), at(i, j));
+        T.snap('back', `dp[${i}][${j}] came from above (dropping ${a[i - 1]}). Go up.`, panel(i, j), { fast: true });
+        i--;
+      } else {
+        T.cls(i, j - 1, 'done path'); T.dep(at(i, j - 1), at(i, j));
+        T.snap('back', `dp[${i}][${j}] came from the left (dropping ${b[j - 1]}). Go left.`, panel(i, j), { fast: true });
+        j--;
+      }
+    }
+    s = s.split('').reverse().join('');
+    T.snap('back', `Longest common subsequence: ${dp[n][m]}${s ? `, "${s}"` : ''}. O(n × m) time and memory; two rows are enough if you only need the length.`, panel());
+    return { steps: T.steps, table: { R: n + 1, C: m + 1, rowHead: ['·'].concat(a.split('')), colHead: ['·'].concat(b.split('')) }, result: { dp, common: s } };
+  }
+
+  // ----------------------------------------------------------- edit distance
+  function edit(p) {
+    const a = p.a, b = p.b, n = a.length, m = b.length;
+    const T = table(n + 1, m + 1), at = T.at;
+    const dp = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+    for (let i = 0; i <= n; i++) { dp[i][0] = i; T.set(i, 0, i, 'done'); }
+    for (let j = 0; j <= m; j++) { dp[0][j] = j; T.set(0, j, j, 'done'); }
+    const panel = (i, j) => row('a', chips(a.split('').map((ch, k) => ({ t: ch, c: k === i - 1 ? 'top' : '' })))) + row('b', chips(b.split('').map((ch, k) => ({ t: ch, c: k === j - 1 ? 'top' : '' }))));
+    T.snap('init', `dp[i][j] will be the fewest edits turning the first i letters of ${a} into the first j of ${b}. To or from nothing costs one edit per letter: column 0 counts deletes, row 0 counts inserts.`, panel());
+    // which neighbor the walk back will take: replace, then delete, then insert
+    const pickOf = (i, j) => (dp[i][j] === dp[i - 1][j - 1] + 1 ? 'r' : dp[i][j] === dp[i - 1][j] + 1 ? 'd' : 'i');
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        T.mark(i, j, 'cur'); T.heads([i], [j]);
+        if (a[i - 1] === b[j - 1]) {
+          dp[i][j] = dp[i - 1][j - 1];
+          T.mark(i - 1, j - 1, 'dep'); T.dep(at(i - 1, j - 1), at(i, j));
+          T.set(i, j, dp[i][j], 'done');
+          T.snap('same', `${a[i - 1]} = ${b[j - 1]}: the last letters already agree, so it costs nothing. dp[${i}][${j}] = dp[${i - 1}][${j - 1}] = ${dp[i][j]}.`, panel(i, j));
+        } else {
+          const r = dp[i - 1][j - 1], d = dp[i - 1][j], ins = dp[i][j - 1];
+          dp[i][j] = 1 + Math.min(r, d, ins);
+          const pk = pickOf(i, j);
+          T.mark(i - 1, j - 1, 'dep'); T.mark(i - 1, j, 'dep'); T.mark(i, j - 1, 'dep');
+          T.dep(at(i - 1, j - 1), at(i, j), pk === 'r' ? 'pick' : 'alt');
+          T.dep(at(i - 1, j), at(i, j), pk === 'd' ? 'pick' : 'alt');
+          T.dep(at(i, j - 1), at(i, j), pk === 'i' ? 'pick' : 'alt');
+          T.set(i, j, dp[i][j], 'done');
+          T.snap('edit', `${a[i - 1]} ≠ ${b[j - 1]}: one edit, plus the cheapest way to get here. Replace ${a[i - 1]} with ${b[j - 1]}: ${r}; delete ${a[i - 1]}: ${d}; insert ${b[j - 1]}: ${ins}. dp[${i}][${j}] = 1 + ${Math.min(r, d, ins)} = ${dp[i][j]}.`, panel(i, j));
+        }
+      }
+    }
+    const out = [];
+    T.cls(n, m, 'done path');
+    for (let i = n, j = m; i > 0 || j > 0;) {
+      if (i && j && a[i - 1] === b[j - 1] && dp[i][j] === dp[i - 1][j - 1]) {
+        T.cls(i - 1, j - 1, 'done path'); T.dep(at(i - 1, j - 1), at(i, j)); T.heads([i], [j]);
+        T.snap('back', `Walking back: ${a[i - 1]} stays as it is. Go diagonally.`, panel(i, j), { fast: true });
+        i--; j--;
+        continue;
+      }
+      if (i && j && dp[i][j] === dp[i - 1][j - 1] + 1) {
+        out.push(`replace ${a[i - 1]} with ${b[j - 1]}`);
+        T.cls(i - 1, j - 1, 'done path'); T.dep(at(i - 1, j - 1), at(i, j)); T.heads([i], [j]);
+        T.snap('back', `Here the cost came from the diagonal: replace ${a[i - 1]} with ${b[j - 1]}.`, panel(i, j));
+        i--; j--;
+      } else if (i && dp[i][j] === dp[i - 1][j] + 1) {
+        out.push(`delete ${a[i - 1]}`);
+        T.cls(i - 1, j, 'done path'); T.dep(at(i - 1, j), at(i, j)); T.heads([i], []);
+        T.snap('back', `From above: delete ${a[i - 1]}.`, panel(i, j));
+        i--;
+      } else {
+        out.push(`insert ${b[j - 1]}`);
+        T.cls(i, j - 1, 'done path'); T.dep(at(i, j - 1), at(i, j)); T.heads([], [j]);
+        T.snap('back', `From the left: insert ${b[j - 1]}.`, panel(i, j));
+        j--;
+      }
+    }
+    out.reverse();
+    T.snap('back', `${a} → ${b} in ${dp[n][m]} edit${dp[n][m] === 1 ? '' : 's'}${out.length ? ': ' + out.join(', ') : ''}. O(n × m).`, panel());
+    return { steps: T.steps, table: { R: n + 1, C: m + 1, rowHead: ['·'].concat(a.split('')), colHead: ['·'].concat(b.split('')) }, result: { dp, edits: out } };
+  }
+
+  // ---------------------------------------------------------- burst balloons
+  function balloons(p) {
+    const a = [1].concat(p.nums, [1]), n = a.length;
+    const T = table(n, n), at = T.at;
+    const dp = Array.from({ length: n }, () => Array(n).fill(0)), pick = Array.from({ length: n }, () => Array(n).fill(-1));
+    for (let l = 0; l < n; l++) {
+      for (let r = 0; r < n; r++) {
+        if (r === l + 1) T.set(l, r, 0, 'done');
+        else if (r <= l) T.set(l, r, '', 'off');
+      }
+    }
+    const head = a.map((x, i) => `${i}:${x}`);
+    const panel = (l, k, r) => row('a', arr(a, a.map((_, i) => (i === k ? 'hot' : i === l || i === r ? 'cur' : i > l && i < r ? 'fin' : '')))) + (l === undefined ? '' : row('gap', `(${l}, ${r}): the balloons ${l + 1}…${r - 1} go, ${l} and ${r} stay`));
+    T.snap('init', `The 1s at both ends are walls that never burst. dp[l][r] will be the most coins from bursting everything strictly between l and r. Neighbors (r = l + 1) have nothing between them: 0.`, panel());
+    for (let len = 2; len < n; len++) {
+      for (let l = 0; l + len < n; l++) {
+        const r = l + len;
+        for (let k = l + 1; k < r; k++) {
+          const cand = dp[l][k] + a[l] * a[k] * a[r] + dp[k][r], better = cand > dp[l][r];
+          if (better) { dp[l][r] = cand; pick[l][r] = k; } else if (pick[l][r] < 0 && cand === dp[l][r]) pick[l][r] = k;
+          T.set(l, r, dp[l][r], 'done');
+          T.mark(l, r, 'cur'); T.mark(l, k, 'dep'); T.mark(k, r, 'dep');
+          T.heads([l, k], [k, r]);
+          T.snap(k === l + 1 ? ['gap', 'split'] : 'split', `Gap (${l}, ${r}): if balloon ${k} (${a[k]}) bursts last, its neighbors by then are balloons ${l} and ${r}, so it pays ${a[l]}·${a[k]}·${a[r]} = ${a[l] * a[k] * a[r]}. Plus dp[${l}][${k}] = ${dp[l][k]} and dp[${k}][${r}] = ${dp[k][r]}: ${cand}${better ? ` — the best so far` : `, not better than ${dp[l][r]}`}.`, panel(l, k, r), { fast: !better && len > 3 });
+        }
+      }
+    }
+    const order = [];
+    (function walk(l, r) {
+      if (r - l < 2) return;
+      const k = pick[l][r];
+      walk(l, k); walk(k, r);
+      order.push(k);
+    })(0, n - 1);
+    T.cls(0, n - 1, 'done path');
+    T.snap('done', `Most coins: ${dp[0][n - 1]}. Reading the last-burst choices back, one best order is to burst balloon${order.length === 1 ? '' : 's'} ${order.join(', ')} (values ${order.map((k) => a[k]).join(', ')}). O(n³): n² gaps, n choices each.`, panel());
+    return { steps: T.steps, table: { R: n, C: n, rowHead: head, colHead: head, maxCell: 50 }, result: { dp, best: dp[0][n - 1], order } };
+  }
+
+  // ------------------------------------------------------ stock with cooldown
+  function stock(p) {
+    const price = p.prices, n = price.length, PR = 0, HO = 1, SO = 2, RE = 3;
+    const T = table(4, n + 1), at = T.at;
+    let hold = -Infinity, sold = -Infinity, rest = 0;
+    const hist = [[hold, sold, rest]];
+    T.set(PR, 0, '', 'off');
+    price.forEach((x, d) => T.set(PR, d + 1, x, 'inp'));
+    T.set(HO, 0, hold, 'done'); T.set(SO, 0, sold, 'done'); T.set(RE, 0, rest, 'done');
+    const panel = () => row('hold', V(hold)) + row('sold', V(sold)) + row('rest', V(rest));
+    T.snap('init', 'Before day 0: you own nothing, so "rest" is 0; "hold" and "sold" are impossible yet (−∞). Each column is the best profit for each state at the end of that day.', panel());
+    for (let d = 0; d < n; d++) {
+      const pz = price[d], c = d + 1;
+      const h = Math.max(hold, rest - pz), s = hold + pz, r = Math.max(rest, sold);
+      const buy = rest - pz > hold;
+      T.mark(HO, c, 'cur'); T.mark(HO, c - 1, 'dep'); T.mark(RE, c - 1, 'dep'); T.mark(PR, c, 'dep'); T.heads([], [c]);
+      T.dep(at(HO, c - 1), at(HO, c), buy ? 'alt' : 'pick'); T.dep(at(RE, c - 1), at(HO, c), buy ? 'pick' : 'alt');
+      T.set(HO, c, h, 'done');
+      T.snap('hold', `Day ${d}, price ${pz}. hold: keep the share you had (${V(hold)}), or buy today out of rest (${V(rest)} − ${pz} = ${V(rest - pz)}). hold = ${V(h)}${buy ? ', buy' : ''}.`, panel());
+      T.mark(SO, c, 'cur'); T.mark(HO, c - 1, 'dep'); T.mark(PR, c, 'dep'); T.heads([], [c]);
+      T.dep(at(HO, c - 1), at(SO, c));
+      T.set(SO, c, s, 'done');
+      T.snap('sold', `sold: sell the share held yesterday at ${pz}: ${V(hold)} + ${pz} = ${V(s)}.`, panel());
+      const cool = sold > rest;
+      T.mark(RE, c, 'cur'); T.mark(RE, c - 1, 'dep'); T.mark(SO, c - 1, 'dep'); T.heads([], [c]);
+      T.dep(at(RE, c - 1), at(RE, c), cool ? 'alt' : 'pick'); T.dep(at(SO, c - 1), at(RE, c), cool ? 'pick' : 'alt');
+      T.set(RE, c, r, 'done');
+      hold = h; sold = s; rest = r;
+      hist.push([hold, sold, rest]);
+      T.snap('rest', `rest: stay out (${V(hist[d][2])}), or cool down after yesterday's sale (${V(hist[d][1])}). rest = ${V(r)}. All three move to the next day together.`, panel());
+    }
+    // the trades, by walking the columns back
+    const best = Math.max(sold, rest), trades = [];
+    let state = sold >= rest ? SO : RE;
+    for (let d = n; d >= 1; d--) {
+      const [ph, , pr] = hist[d - 1], [ch, , cr] = hist[d], pz = price[d - 1];
+      T.cls(state, d, 'done path');
+      if (state === SO) { trades.push(`sell day ${d - 1} at ${pz}`); state = HO; }
+      else if (state === HO) {
+        if (ch !== ph) { trades.push(`buy day ${d - 1} at ${pz}`); state = RE; }
+      } else if (cr !== pr) state = SO;
+    }
+    T.cls(state, 0, 'done path');
+    trades.reverse();
+    T.snap('done', `Best profit: ${V(best)} — end in "sold" or "rest", never holding. Walking the table back gives the trades: ${trades.length ? trades.join(', ') : 'none'}.`, panel());
+    return { steps: T.steps, table: { R: 4, C: n + 1, rowHead: ['price', 'hold', 'sold', 'rest'], colHead: ['start'].concat(price.map((_, d) => d)), maxCell: 50 }, result: { best, hist, trades } };
+  }
+
+  // ------------------------------------------------- best traveling route
+  // g: { n, edges: [from, to, fun], directed }; params: days, rule
+  function route(g, src, prm) {
+    const n = g.n, E = g.edges, days = prm.days, mayStop = prm.rule === 'stop';
+    const out = Array.from({ length: n }, () => []);
+    E.forEach(([u, v, f], e) => out[u].push({ to: v, fun: f, e }));
+    const R = graphRec(n, E.length), G = R.v;
+    const best = Array.from({ length: days + 1 }, () => Array(n).fill(0));
+    let doneD = 0, cur = null, read = new Set();
+    const panel = (extra) => {
+      let h = '<table class="arr mat"><tr><th></th>' + Array.from({ length: n }, (_, v) => `<th>${v}</th>`).join('') + '</tr>';
+      for (let d = 0; d <= days; d++) {
+        h += `<tr><th>d=${d}</th>`;
+        for (let v = 0; v < n; v++) {
+          const known = d <= doneD || (cur !== null && d === cur[0] && (v < cur[1] || (v === cur[1] && cur[2])));
+          const c = cur && d === cur[0] && v === cur[1] ? 'hot' : read.has(d * n + v) ? 'cur' : known ? 'fin' : '';
+          h += `<td class="${c}">${known ? V(best[d][v]) : '·'}</td>`;
+        }
+        h += '</tr>';
+      }
+      return row('best[d][v]', h + '</table>') + (extra || '') + row('rule', mayStop ? 'may stop on any day (stopping is worth 0)' : 'keep going while an itinerary starts here');
+    };
+    const badges = (d) => { for (let v = 0; v < n; v++) G.badge[v] = V(best[d][v]); };
+    badges(0);
+    R.snap('init', `best[d][v] = the most fun from the last d days when you stand at ${N('v')}. With 0 days left there is nothing to gain: best[0][v] = 0 everywhere. Each place's badge shows the row the next day reads.`, panel());
+    for (let d = 1; d <= days; d++) {
+      for (let v = 0; v < n; v++) {
+        G.node = G.node.map((s) => (s === 'cur' ? 'idle' : s));
+        G.edge.fill('idle');
+        const lines = v === 0 ? ['day'] : [];
+        if (!out[v].length) {
+          cur = [d, v, true];
+          G.node[v] = 'bad';
+          R.snap(lines.concat('stuck'), `No itinerary starts at ${N(v)}: whoever ends up here is done traveling. best[${d}][${v}] stays 0.`, panel(), { fast: true });
+          continue;
+        }
+        cur = [d, v, false];
+        read = new Set(out[v].map((o) => (d - 1) * n + o.to));
+        G.node[v] = 'cur';
+        let b = mayStop ? 0 : -Infinity;
+        const cands = out[v].map((o) => ({ ...o, val: o.fun + best[d - 1][o.to] }));
+        cands.forEach((c) => { b = Math.max(b, c.val); });
+        const win = cands.find((c) => c.val === b);
+        cands.forEach((c) => { G.edge[c.e] = c === win ? 'path' : 'cand'; G.hot[c.to] = true; });
+        best[d][v] = b;
+        cur[2] = true;
+        const ctext = cands.map((c) => `${v}→${c.to}: ${V(c.fun)} + ${P(best[d - 1][c.to])} = ${V(c.val)}`).join('; ');
+        const stopTxt = mayStop ? (win ? '' : ' Stopping (0) beats every itinerary.') : '';
+        R.snap(lines.concat(['place', 'try', 'set']), `${d} day${d === 1 ? '' : 's'} left, standing at ${N(v)}. Today's itinerary plus the best of the ${d - 1} day${d - 1 === 1 ? '' : 's'} after it: ${ctext}.${stopTxt} best[${d}][${v}] = ${V(b)}.`,
+          panel(row('options', chips(cands.map((c) => ({ t: `→${c.to} <i>${V(c.val)}</i>`, c: c === win ? 'e-ok' : '' }))))));
+        read = new Set();
+      }
+      doneD = d; cur = null;
+      badges(d);
+      G.node = G.node.map((s) => (s === 'cur' ? 'idle' : s));
+      G.edge.fill('idle');
+    }
+    // the plan: start, then keep the promise
+    G.edge.fill('idle');
+    let at = -1;
+    for (let v = 0; v < n; v++) if (out[v].length && (at < 0 || best[days][v] > best[days][at])) at = v;
+    const routeV = [];
+    if (at < 0 || days === 0) {
+      R.snap('start', days === 0 ? 'No days, no fun: the answer is 0.' : 'There are no itineraries at all: the answer is 0.', panel());
+      return { steps: R.steps, result: { best, route: routeV, fun: 0 } };
+    }
+    const starts = [];
+    for (let v = 0; v < n; v++) if (out[v].length) starts.push(`${v}: ${V(best[days][v])}`);
+    routeV.push(at);
+    G.node = G.node.map((s, v) => (v === at ? 'cur' : s === 'bad' ? 'bad' : 'idle'));
+    R.snap('start', `On day 1 any itinerary may start the trip, so pick the place with the largest best[${days}][v] (${starts.join(', ')}): start at ${N(at)} with ${V(best[days][at])} to come.`, panel());
+    let fun = 0;
+    const dayList = [];
+    for (let d = days; d >= 1 && out[at].length; d--) {
+      if (mayStop && best[d][at] === 0) {
+        R.snap('walk', `best[${d}][${at}] = 0: nothing left is worth more than stopping, so the trip ends at ${N(at)}.`, panel());
+        break;
+      }
+      const o = out[at].find((x) => x.fun + best[d - 1][x.to] === best[d][at]);
+      G.edge[o.e] = 'path'; G.flow = [at, o.to, o.e];
+      G.node[at] = 'done';
+      G.node[o.to] = 'cur';
+      fun += o.fun;
+      dayList.push(`day ${days - d + 1}: ${at}→${o.to} (${V(o.fun)})`);
+      R.snap('walk', `Day ${days - d + 1}: take ${at}→${o.to} for ${V(o.fun)}, since ${V(o.fun)} + best[${d - 1}][${o.to}] = ${V(best[d][at])}${o.fun < 0 ? ' — a loss today that pays for itself later' : ''}.`, panel());
+      at = o.to;
+      routeV.push(at);
+    }
+    G.node[at] = 'done';
+    const stuck = !out[at].length && routeV.length - 1 < days;
+    R.snap('walk', `${V(fun)} fun in total: ${dayList.join(', ')}${stuck ? `; then ${at} has no itinerary, so the trip is over` : ''}. Greedy — always the most fun today — would ${mayStop ? 'not see the cost of the later days either' : 'never pay a loss now for a gain later'}.`, panel());
+    return { steps: R.steps, result: { best, route: routeV, fun } };
+  }
+
+  const DPALGO = { climb, robber, coins, lis, knapsack, lcs, edit, balloons, stock, route };
+  if (typeof module !== 'undefined' && module.exports) module.exports = DPALGO;
+  else root.DPALGO = DPALGO;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* The DP page's tabs: what each one draws, its inputs (checked before they
+   run), its legend. The player in app.js reads this as window.PLAYER. */
+(function () {
+  'use strict';
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const pickOne = (xs) => xs[Math.floor(Math.random() * xs.length)];
+
+  // ---------- input checks: return { value } or { error } ----------
+  function numbers(what, minN, maxN, lo, hi) {
+    return (text) => {
+      const toks = String(text).split(/[\s,]+/).filter(Boolean);
+      if (toks.length < minN) return { error: `${what}: at least ${minN} number${minN === 1 ? '' : 's'}, separated by spaces.` };
+      const bad = toks.find((t) => !/^-?\d+$/.test(t));
+      if (bad !== undefined) return { error: `${what}: “${bad.slice(0, 10)}” isn't a whole number.` };
+      const v = toks.map(Number), out = v.find((x) => x < lo || x > hi);
+      if (out !== undefined) return { error: `${what}: keep every number between ${lo} and ${hi} (${out} isn't).` };
+      if (v.length > maxN) return { error: `${what}: at most ${maxN} numbers, so the table fits (that's ${v.length}).` };
+      return { value: v };
+    };
+  }
+  function count(what, lo, hi) {
+    return (text) => {
+      const t = String(text).trim();
+      if (!/^\d+$/.test(t) || +t < lo || +t > hi) return { error: `${what}: a whole number from ${lo} to ${hi}.` };
+      return { value: +t };
+    };
+  }
+  function word(what, minL, maxL, upper) {
+    return (text) => {
+      const t = String(text).trim();
+      if (!/^[A-Za-z]*$/.test(t)) return { error: `${what}: letters only, no spaces.` };
+      if (t.length < minL || t.length > maxL) return { error: `${what}: ${minL}–${maxL} letters, so the table fits.` };
+      return { value: upper ? t.toUpperCase() : t.toLowerCase() };
+    };
+  }
+  function items(text) {
+    const toks = String(text).split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) return { error: 'items: write each as weight:value, like 3:4.' };
+    const bad = toks.find((t) => !/^\d+:\d+$/.test(t));
+    if (bad !== undefined) return { error: `items: “${bad.slice(0, 10)}” isn't weight:value (like 3:4).` };
+    const v = toks.map((t) => t.split(':').map(Number));
+    if (v.length > 5) return { error: `items: at most 5, so the table fits (that's ${v.length}).` };
+    if (v.some(([w, x]) => w < 1 || w > 9 || x > 99)) return { error: 'items: weights from 1 to 9, values from 0 to 99.' };
+    return { value: v };
+  }
+  const coinsOk = (p) => (new Set(p.coins).size !== p.coins.length ? 'coins: each value once.' : null);
+
+  // ---------- the tabs ----------
+  const tableLegend = (extra) => [['t cur', 'being filled'], ['t dep', 'read for it'], ['a pick', 'the value comes from'], ['a alt', 'the other option']].concat(extra || [], [['t path', 'the answer, walked back']]);
+  const UI = {
+    climb: {
+      kind: 'tree', file: 'climb.cpp', edgeLabels: true, name: 'climbing stairs, with and without a memo', tempo: 0.7,
+      tools: [
+        { type: 'seg', key: 'memo', label: 'Memo', options: [['off', 'memo off'], ['on', 'memo on']], program: true },
+        { type: 'seg', key: 'n', label: 'Stairs', options: [[4, 'n = 4'], [5, 'n = 5'], [6, 'n = 6']], value: 6 },
+      ],
+      modText: 'You changed n; the program below still climbs 6 stairs.',
+      legend: [['n cur', 'running'], ['n wait', 'waiting for its calls'], ['n done', 'returned (value on its edge)'], ['n dup', 'repeated work'], ['n hit', 'answered by the memo']],
+    },
+    robber: {
+      kind: 'table', file: 'robber.cpp', name: 'house robber',
+      tools: [
+        { type: 'input', key: 'a', label: 'houses', value: '6 1 1 7 1 3 4 3', size: 17, parse: numbers('houses', 1, 10, 0, 99) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => ({ a: Array.from({ length: 8 }, () => rnd(1, 9)).join(' ') }),
+      modText: 'You changed the houses; the program below still robs the original street.',
+      legend: tableLegend([['t inp', 'money in each house']]),
+    },
+    coins: {
+      kind: 'table', file: 'coins.cpp', name: 'coin change',
+      tools: [
+        { type: 'input', key: 'coins', label: 'coins', value: '1 3 4', size: 8, parse: numbers('coins', 1, 4, 1, 20) },
+        { type: 'input', key: 'amount', label: 'amount', value: '6', size: 3, parse: count('amount', 0, 15) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      check: coinsOk,
+      random: () => {
+        const set = new Set();
+        while (set.size < 3) set.add(rnd(1, 7));
+        return { coins: Array.from(set).sort((a, b) => a - b).join(' '), amount: String(rnd(6, 13)) };
+      },
+      modText: 'You changed the coins or the amount; the program below still pays 6 with 1, 3 and 4.',
+      legend: tableLegend(),
+    },
+    lis: {
+      kind: 'table', file: 'lis.cpp', name: 'longest increasing subsequence',
+      tools: [
+        { type: 'input', key: 'a', label: 'numbers', value: '10 9 2 5 3 7 101 18', size: 18, parse: numbers('numbers', 1, 10, -99, 999) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => ({ a: Array.from({ length: 8 }, () => rnd(1, 20)).join(' ') }),
+      modText: 'You changed the numbers; the program below still runs LeetCode\'s example.',
+      legend: tableLegend([['t inp', 'the numbers'], ['t alt', 'smaller, so it can come before']]),
+    },
+    knapsack: {
+      kind: 'table', file: 'knapsack.cpp', name: '0/1 knapsack', tempo: 0.8,
+      tools: [
+        { type: 'input', key: 'items', label: 'items w:v', value: '1:1 3:4 4:5 5:7', size: 15, parse: items },
+        { type: 'input', key: 'W', label: 'room', value: '7', size: 3, parse: count('room', 1, 10) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => ({ items: Array.from({ length: 4 }, () => `${rnd(1, 5)}:${rnd(1, 9)}`).join(' '), W: String(rnd(6, 9)) }),
+      modText: 'You changed the items; the program below still packs the original four.',
+      legend: tableLegend(),
+    },
+    lcs: {
+      kind: 'table', file: 'lcs.cpp', name: 'longest common subsequence', tempo: 0.75,
+      tools: [
+        { type: 'input', key: 'a', label: 'a', value: 'STONE', size: 9, parse: word('a', 1, 8, true) },
+        { type: 'input', key: 'b', label: 'b', value: 'LONGEST', size: 9, parse: word('b', 1, 8, true) },
+        { type: 'button', act: 'random', label: 'another pair' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => { const [a, b] = pickOne([['SUNDAY', 'SATURDAY'], ['KITTEN', 'SITTING'], ['PYTHON', 'TYPHOON'], ['DANCE', 'CANADA'], ['ABCBDAB', 'BDCABA'], ['MAPLE', 'APPLE'], ['TIGER', 'TRIGGER']]); return { a, b }; },
+      modText: 'You changed the words; the program below still compares STONE and LONGEST.',
+      legend: tableLegend(),
+    },
+    edit: {
+      kind: 'table', file: 'edit.cpp', name: 'edit distance',
+      tools: [
+        { type: 'input', key: 'a', label: 'from', value: 'horse', size: 9, parse: word('from', 0, 8, false) },
+        { type: 'input', key: 'b', label: 'to', value: 'ros', size: 9, parse: word('to', 0, 8, false) },
+        { type: 'button', act: 'random', label: 'another pair' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => { const [a, b] = pickOne([['kitten', 'sitting'], ['sunday', 'saturday'], ['flaw', 'lawn'], ['google', 'goggle'], ['intent', 'execute'], ['algebra', 'zebra']]); return { a, b }; },
+      modText: 'You changed the words; the program below still turns horse into ros.',
+      legend: tableLegend(),
+    },
+    balloons: {
+      kind: 'table', file: 'balloons.cpp', name: 'burst balloons',
+      tools: [
+        { type: 'input', key: 'nums', label: 'balloons', value: '3 1 5 8', size: 10, parse: numbers('balloons', 1, 5, 0, 9) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => ({ nums: Array.from({ length: 4 }, () => rnd(1, 9)).join(' ') }),
+      modText: 'You changed the balloons; the program below still bursts 3 1 5 8.',
+      legend: [['t cur', 'gap (l, r) being filled'], ['t dep', 'the two smaller gaps it reads'], ['t off', 'not a gap'], ['t path', 'the answer']],
+    },
+    stock: {
+      kind: 'table', file: 'stock.cpp', name: 'stock trading with a cooldown',
+      tools: [
+        { type: 'input', key: 'prices', label: 'prices', value: '1 2 3 0 2 5 1 4', size: 17, parse: numbers('prices', 1, 10, 0, 99) },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      random: () => ({ prices: Array.from({ length: 8 }, () => rnd(0, 9)).join(' ') }),
+      modText: 'You changed the prices; the program below still trades the original week.',
+      legend: tableLegend([['t inp', 'price that day']]),
+    },
+    route: {
+      graph: 'route', file: 'route.cpp', name: 'best traveling route', tempo: 1.1,
+      shuffle: (m) => Array.from({ length: m }, () => pickOne([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9])),
+      shuffleLabel: 'new fun values', origLabel: 'original values',
+      tools: [
+        { type: 'seg', key: 'rule', label: 'Rule', options: [['go', 'keep going while you can'], ['stop', 'may stop any day']], program: true },
+        { type: 'range', key: 'days', label: 'days', min: 1, max: 6, value: 4 },
+      ],
+      modText: 'You changed the trip; the program below still plans the original 4 days.',
+      legend: [['n cur', 'place being solved'], ['e cand', 'an itinerary from it'], ['e path', 'the best one / the route'], ['e flow', 'traveling'], ['n bad', 'no itinerary: trip over']],
+    },
+  };
+  const GRAPHS = {
+    route: {
+      n: 5, directed: true, weighted: true,
+      pos: [[330, 52], [330, 196], [104, 286], [556, 286], [92, 74]],
+      bdir: ['n', 'w', 's', 's', 'n'],
+      ldir: { 3: 'e' },
+      edges: [[0, 3, 9], [0, 4, -4], [1, 0, 8], [1, 3, 6], [2, 0, 4], [2, 1, 7], [2, 4, 9], [3, 2, -4], [3, 3, -3]],
+    },
+  };
+  window.PLAYER = { algo: window.DPALGO, graphs: GRAPHS, ui: UI };
+})();
+</script>
+<script>
+/* Graph player: renders a step list from algos.js as an animated SVG graph
+   (or grid), a data-structure panel, narration and a C++ listing with the
+   live line lit. */
+(function () {
+  'use strict';
+  const CONF = window.PLAYER;  // per page: algo (step generators), graphs, ui (tab settings)
+  const ALGO = CONF.algo, GRAPHS = CONF.graphs || {}, UI = CONF.ui;
+  const R = 19;           // node radius
+  const CW = 7.2;         // JetBrains Mono advance at 12px
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const PALETTE = ['#00ff41', '#3ee8ff', '#c69cff', '#ff7ab8'];
+  const tint = (hex, a) => {
+    const bg = [5, 8, 5];
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `rgb(${c.map((v, i) => Math.round(bg[i] + (v - bg[i]) * a)).join(',')})`;
+  };
+  const PTINT = PALETTE.map((c) => tint(c, 0.2));
+  const minus = (x) => String(x).replace('-', '−');
+
+  const { esc, parseCode, linesHTML, copyText, download, mk } = window.TT;
+
+  // ----------------------------------------------------------- geometry
+  const DIR = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+  const bez = (p, c, q, t) => {
+    const u = 1 - t;
+    return [u * u * p[0] + 2 * u * t * c[0] + t * t * q[0], u * u * p[1] + 2 * u * t * c[1] + t * t * q[1]];
+  };
+  function bisect(f, lo, hi) {
+    for (let k = 0; k < 26; k++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  // quadratic curve p -> q bent sideways by `bend`, trimmed r0 / r1 from the ends
+  function curve(p, q, bend, r0, r1) {
+    const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1;
+    const c = [(p[0] + q[0]) / 2 - (dy / L) * bend, (p[1] + q[1]) / 2 + (dx / L) * bend];
+    const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const t0 = bisect((t) => D(bez(p, c, q, t), p) - r0, 0, 0.5);
+    const t1 = bisect((t) => r1 - D(bez(p, c, q, t), q), 0.5, 1);
+    const bl = (a, b) => {
+      const k0 = (1 - a) * (1 - b), k1 = (1 - a) * b + a * (1 - b), k2 = a * b;
+      return [k0 * p[0] + k1 * c[0] + k2 * q[0], k0 * p[1] + k1 * c[1] + k2 * q[1]];
+    };
+    const A = bl(t0, t0), C = bl(t0, t1), B = bl(t1, t1), f = (v) => v.toFixed(1);
+    return { d: `M${f(A[0])} ${f(A[1])}Q${f(C[0])} ${f(C[1])} ${f(B[0])} ${f(B[1])}`, mid: bez(p, c, q, 0.5) };
+  }
+
+  const ICON = {
+    first: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L8.6 12z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6v12L7.5 12z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12l8.5-6z"/></svg>',
+    last: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l10.4-7zM16.4 5H19v14h-2.6z"/></svg>',
+  };
+
+  function legendHTML(items) {
+    return items.map(([sw, label]) => {
+      const [kind, st] = sw.split(' ');
+      let svg;
+      if (kind === 'n' && st === 'comp') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="nd comp" style="--c:${PALETTE[0]};--ct:${PTINT[0]}"><circle class="dot" cx="6.5" cy="7" r="4.6"/></g><g class="nd comp" style="--c:${PALETTE[1]};--ct:${PTINT[1]}"><circle class="dot" cx="19" cy="7" r="4.6"/></g></svg>`;
+      } else if (kind === 'n') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="nd ${st}"><circle class="dot" cx="13" cy="7" r="5"/></g></svg>`;
+      } else if (kind === 'c') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="gc ${st}"><rect x="6" y="0.5" width="13" height="13"/></g></svg>`;
+      } else if (kind === 't') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="tc ${st}"><rect x="6" y="0.5" width="13" height="13" rx="2"/></g></svg>`;
+      } else if (kind === 'a') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="dpa ${st}" d="M2 7H18"/><path class="dpah ${st}" d="M17 3L24 7L17 11z"/></svg>`;
+      } else if (kind === 'l') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="lk ${st}" d="M2 7H19"/><path class="lkh ${st}" d="M18 3L24 7L18 11z"/></svg>`;
+      } else if (st === 'flow') {
+        svg = '<svg viewBox="0 0 26 14" aria-hidden="true"><path class="flow-base" d="M2 7H24"/><path class="flow-dots" d="M2 7H24"/></svg>';
+      } else {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="eg ${st}" d="M2 7H24"/></svg>`;
+      }
+      return `<li>${svg}${label}</li>`;
+    }).join('');
+  }
+
+  // ------------------------------------------------------------- player
+  class Player {
+    constructor(host, key) {
+      this.host = host; this.key = key; this.cfg = UI[key];
+      // graph (default), grid (A*), tree (the generator draws the graph), table (DP)
+      this.kind = this.cfg.kind || (this.cfg.grid ? 'grid' : 'graph');
+      this.isGrid = this.kind === 'grid';
+      this.isTable = this.kind === 'table';
+      this.base = GRAPHS[this.cfg.graph] || { n: 0, edges: [] };
+      this.weights = this.base.edges ? this.base.edges.map((e) => e[2]) : [];
+      this.rows = this.isGrid ? this.base.rows.slice() : null;
+      this.zero = false;
+      this.src = this.cfg.source === undefined ? null : this.cfg.source;
+      this.cycle = false;
+      this.texts = {}; this.inputErr = false;
+      this.params = this.defaultParams();
+      this.defaults = Object.assign({}, this.params);
+      this.i = 0; this.playing = false; this.speed = 1; this.timer = 0;
+      this.portrait = false; this.shown = null; this.anim = 0; this.L = null;
+      this.code = parseCode(document.getElementById('src-' + key).textContent);
+      const out = document.getElementById('out-' + key);
+      this.output = out ? out.textContent.trim() : '';
+      this.build();
+      this.rebuild();
+    }
+
+    // settings from cfg.tools: seg (one of a few), range (a number), input (text,
+    // checked by its parse()), button (random / reset), hint
+    defaultParams() {
+      const p = {};
+      (this.cfg.tools || []).forEach((t) => {
+        if (t.type === 'seg') p[t.key] = t.value !== undefined ? t.value : t.options[0][0];
+        else if (t.type === 'range') p[t.key] = t.value;
+        else if (t.type === 'input') { this.texts[t.key] = t.value; p[t.key] = t.parse(t.value).value; }
+      });
+      return p;
+    }
+
+    toolsHTML() {
+      const c = this.cfg, t = [];
+      if (c.source !== undefined) t.push(`<span class="tool-src">start <b class="n">${this.src}</b></span><span class="hint">click a node to start there</span>`);
+      if (c.shuffle) t.push(`<button class="tbtn" type="button" data-a="shuffle">${c.shuffleLabel || 'shuffle weights'}</button><button class="tbtn" type="button" data-a="orig">${c.origLabel || 'original weights'}</button>`);
+      if (c.extra) t.push(`<button class="tbtn" type="button" data-a="cycle" aria-pressed="false">${c.extra[0]}</button><span class="hint">${c.extra[1]}</span>`);
+      if (c.grid) {
+        t.push('<span class="seg" role="group" aria-label="Heuristic"><button class="tbtn" type="button" data-a="hman" aria-pressed="true">h = Manhattan</button><button class="tbtn" type="button" data-a="hzero" aria-pressed="false">h = 0 (Dijkstra)</button></span>');
+        t.push('<button class="tbtn" type="button" data-a="resetmap">reset walls</button><span class="hint">click cells to draw walls</span>');
+      }
+      const tools = c.tools || [];
+      tools.forEach((tl) => {
+        if (tl.type === 'seg') t.push(`<span class="seg" role="group" aria-label="${tl.label}">${tl.options.map(([v, l]) => `<button class="tbtn" type="button" data-t="${tl.key}" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</span>`);
+        else if (tl.type === 'range') t.push(`<label class="trange"><span>${tl.label} <output>${tl.value}</output></span><input type="range" data-t="${tl.key}" min="${tl.min}" max="${tl.max}" value="${tl.value}"></label>`);
+        else if (tl.type === 'input') t.push(`<label class="tfield"><span>${tl.label}</span><input type="text" data-t="${tl.key}" value="${esc(tl.value)}" size="${tl.size || 10}" spellcheck="false" autocomplete="off" autocapitalize="off"></label>`);
+        else if (tl.type === 'button') t.push(`<button class="tbtn" type="button" data-a="${tl.act}">${tl.label}</button>`);
+        else if (tl.type === 'hint') t.push(`<span class="hint">${tl.text}</span>`);
+      });
+      if (tools.some((tl) => tl.type === 'input')) t.push('<button class="tbtn" type="button" data-a="run">run</button><span class="terr" role="alert"></span>');
+      return t.join('');
+    }
+
+    setParam(key, raw) {
+      const tl = this.cfg.tools.find((x) => x.key === key);
+      let v = raw;
+      if (tl.type === 'seg') v = tl.options.find(([ov]) => String(ov) === String(raw))[0];
+      if (this.params[key] === v) return;
+      this.params[key] = v;
+      this.rebuild();
+    }
+    fields() { return Array.from(this.host.querySelectorAll('.pl-tools input[type=text]')); }
+    fillInputs(texts) { this.fields().forEach((f) => { if (texts[f.dataset.t] !== undefined) f.value = texts[f.dataset.t]; }); }
+    // parse every text field; show the first problem next to them; apply if all fine
+    checkInputs(apply) {
+      const errs = [], vals = {};
+      this.fields().forEach((f) => {
+        const tl = this.cfg.tools.find((x) => x.key === f.dataset.t), r = tl.parse(f.value);
+        f.setAttribute('aria-invalid', String(!!r.error));
+        if (r.error) errs.push(r.error); else vals[tl.key] = r.value;
+      });
+      if (!errs.length && this.cfg.check) {
+        const e = this.cfg.check(Object.assign({}, this.params, vals));
+        if (e) errs.push(e);
+      }
+      this.inputErr = errs.length > 0;
+      this.host.querySelector('.terr').textContent = errs[0] || '';
+      if (apply && !errs.length) {
+        Object.assign(this.params, vals);
+        this.fields().forEach((f) => { this.texts[f.dataset.t] = f.value; });
+        this.rebuild();
+      }
+      return !errs.length;
+    }
+    // "original" stays clickable while anything typed or applied differs from it
+    syncReset() {
+      const rs = this.host.querySelector('.pl-tools [data-a=reset]');
+      if (!rs) return;
+      const ins = this.cfg.tools.filter((x) => x.type === 'input');
+      rs.disabled = ins.every((x) => this.texts[x.key] === x.value) && this.fields().every((f) => f.value === ins.find((x) => x.key === f.dataset.t).value);
+    }
+    runInputs() {
+      if (this.checkInputs(true)) return;
+      const bad = this.host.querySelector('.pl-tools input[aria-invalid=true]');
+      if (bad) bad.focus();
+    }
+
+    build() {
+      const c = this.cfg;
+      this.host.innerHTML = `
+        <div class="pl-stage">
+          <div class="pl-tools">${this.toolsHTML()}</div>
+          <div class="pl-svgwrap" tabindex="0" aria-label="Animated ${c.name}. Left and right arrow keys step through it, space plays and pauses.">
+            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : this.isTable ? 'Table' : 'Graph'} for the ${c.name} walkthrough"></svg>
+          </div>
+          <div class="pl-ctrl">
+            <button class="btn" type="button" data-a="first" aria-label="Back to the first step">${ICON.first}</button>
+            <button class="btn" type="button" data-a="prev" aria-label="Previous step">${ICON.prev}</button>
+            <button class="btn play" type="button" data-a="play" aria-label="Play">${ICON.play}</button>
+            <button class="btn" type="button" data-a="next" aria-label="Next step">${ICON.next}</button>
+            <button class="btn" type="button" data-a="last" aria-label="Jump to the last step">${ICON.last}</button>
+            <input class="scrub" type="range" min="0" max="0" value="0" aria-label="Step">
+            <span class="count">1 / 1</span>
+            <select class="speed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+            </select>
+          </div>
+          <p class="pl-say" aria-live="polite"></p>
+          <div class="pl-ds"></div>
+          <ul class="pl-legend">${legendHTML(c.legend)}<li class="keys" aria-hidden="true">← → step · space play</li></ul>
+        </div>
+        <div class="pl-code">
+          <div class="code-bar"><span class="fname">${c.file}</span><span class="sp"></span>
+            <button class="cbtn" type="button" data-a="copy">copy</button><button class="cbtn" type="button" data-a="dl">download</button></div>
+          <div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${c.file}">${linesHTML(this.code.lines)}</div>
+          <div class="code-run">
+            <div class="cmd"><b>$</b> g++ -std=c++17 ${c.file} &amp;&amp; ./a.out</div>
+            <pre class="out">${esc(this.output)}</pre>
+            <p class="mod" hidden>${c.modText || `You changed the ${this.isGrid ? 'map' : 'graph'} above; the program still runs the original one${c.source !== undefined ? ' from node 0' : ''}.`}</p>
+          </div>
+        </div>`;
+      const $ = (s) => this.host.querySelector(s);
+      this.svg = $('.pl-svg'); this.wrap = $('.pl-svgwrap');
+      this.say = $('.pl-say'); this.ds = $('.pl-ds');
+      this.scrub = $('.scrub'); this.count = $('.count'); this.playBtn = $('[data-a=play]');
+      this.codeBody = $('.code-body'); this.mod = $('.mod');
+      this.lineEls = Array.from(this.host.querySelectorAll('.code-body .cl'));
+      this.btns = { first: $('[data-a=first]'), prev: $('[data-a=prev]'), next: $('[data-a=next]'), last: $('[data-a=last]') };
+
+      this.host.addEventListener('click', (ev) => {
+        const sb = ev.target.closest('[data-t][data-v]');
+        if (sb) { this.setParam(sb.dataset.t, sb.dataset.v); return; }
+        const b = ev.target.closest('[data-a]');
+        if (b) { this.action(b.dataset.a, b); return; }
+        const nd = ev.target.closest('.nd.pick');
+        if (nd) { this.pick(+nd.dataset.k); return; }
+        const cell = ev.target.closest('.gc.pick');
+        if (cell) this.toggleWall(+cell.dataset.r, +cell.dataset.c);
+      });
+      this.svg.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        const nd = ev.target.closest && ev.target.closest('.nd.pick');
+        const cell = ev.target.closest && ev.target.closest('.gc.pick');
+        if (nd) { ev.preventDefault(); ev.stopPropagation(); this.pick(+nd.dataset.k); }
+        else if (cell) { ev.preventDefault(); ev.stopPropagation(); this.toggleWall(+cell.dataset.r, +cell.dataset.c); }
+      });
+      this.host.querySelector('.pl-stage').addEventListener('keydown', (ev) => this.key_(ev));
+      this.host.querySelectorAll('.pl-tools input[type=range]').forEach((r) => r.addEventListener('input', () => this.setParam(r.dataset.t, +r.value)));
+      this.fields().forEach((f) => {
+        f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); this.runInputs(); } });
+        f.addEventListener('input', () => { if (this.inputErr) this.checkInputs(false); this.syncReset(); });
+      });
+      this.scrub.addEventListener('input', () => { this.pause(); this.seek(+this.scrub.value, false); });
+      $('.speed').addEventListener('change', (ev) => { this.speed = +ev.target.value; if (this.playing) this.tick(); });
+
+      if ('ResizeObserver' in window) {
+        new ResizeObserver((ents) => {
+          const w = ents[0].contentRect.width;
+          if (!w) return;
+          const p = w < 520;
+          if (p !== this.portrait) {
+            this.portrait = p;
+            this.svg.setAttribute('viewBox', p ? '0 0 360 640' : '0 0 640 360');
+            if (this.isGrid || this.isTable) this.buildSvg();
+            this.shown = null;
+            this.seek(this.i, false);
+          }
+        }).observe(this.wrap);
+      }
+    }
+
+    key_(ev) {
+      const tag = ev.target.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT') return;
+      const onButton = tag === 'BUTTON' || (ev.target.closest && ev.target.closest('.nd.pick, .gc.pick'));
+      switch (ev.key) {
+        case 'ArrowRight': ev.preventDefault(); this.pause(); this.seek(this.i + 1, true); break;
+        case 'ArrowLeft': ev.preventDefault(); this.pause(); this.seek(this.i - 1, true); break;
+        case 'Home': ev.preventDefault(); this.pause(); this.seek(0, false); break;
+        case 'End': ev.preventDefault(); this.pause(); this.seek(this.steps.length - 1, true); break;
+        case ' ': if (!onButton) { ev.preventDefault(); this.toggle(); } break;
+        default:
+      }
+    }
+
+    action(a, btn) {
+      switch (a) {
+        case 'play': this.toggle(); break;
+        case 'first': this.pause(); this.seek(0, false); break;
+        case 'prev': this.pause(); this.seek(this.i - 1, true); break;
+        case 'next': this.pause(); this.seek(this.i + 1, true); break;
+        case 'last': this.pause(); this.seek(this.steps.length - 1, true); break;
+        case 'copy': copyText(this.code.text, btn); break;
+        case 'dl': download(this.code.text, this.cfg.file); break;
+        case 'shuffle': {
+          const m = this.base.edges.length;
+          let w;
+          if (typeof this.cfg.shuffle === 'function') w = this.cfg.shuffle(m);
+          else {
+            w = Array.from({ length: m }, (_, i) => i + 1);
+            for (let i = m - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; }
+          }
+          this.weights = w; this.rebuild(); break;
+        }
+        case 'run': this.runInputs(); break;
+        case 'random': this.fillInputs(this.cfg.random()); this.runInputs(); break;
+        case 'reset': {
+          const d = {};
+          this.cfg.tools.forEach((x) => { if (x.type === 'input') d[x.key] = x.value; });
+          this.fillInputs(d); this.runInputs(); break;
+        }
+        case 'orig': this.weights = this.base.edges.map((e) => e[2]); this.rebuild(); break;
+        case 'cycle': this.cycle = !this.cycle; this.rebuild(); break;
+        case 'hman': if (this.zero) { this.zero = false; this.rebuild(); } break;
+        case 'hzero': if (!this.zero) { this.zero = true; this.rebuild(); } break;
+        case 'resetmap': this.rows = this.base.rows.slice(); this.rebuild(); break;
+        default:
+      }
+    }
+
+    pick(k) {
+      if (this.cfg.source === undefined || k === this.src) return;
+      this.src = k;
+      this.rebuild();
+    }
+
+    toggleWall(r, c) {
+      const { s, t } = this.base;
+      if ((r === s[0] && c === s[1]) || (r === t[0] && c === t[1])) return;
+      const row = this.rows[r].split('');
+      row[c] = row[c] === '#' ? '.' : '#';
+      this.rows[r] = row.join('');
+      this.rebuild();
+    }
+
+    graph() {
+      const b = this.base;
+      if (this.isGrid) return { R: b.R, C: b.C, rows: this.rows.slice(), s: b.s, t: b.t };
+      let edges = b.edges.map((e, i) => (b.weighted ? [e[0], e[1], this.weights[i]] : [e[0], e[1]]));
+      if (this.cycle) edges = edges.concat([b.extra.slice()]);
+      return { n: b.n, edges, directed: !!b.directed, ops: b.ops };
+    }
+
+    updateTools() {
+      const t = this.host.querySelector('.pl-tools');
+      const s = t.querySelector('.tool-src .n');
+      if (s) s.textContent = this.src;
+      const cy = t.querySelector('[data-a=cycle]');
+      if (cy) cy.setAttribute('aria-pressed', String(this.cycle));
+      const hm = t.querySelector('[data-a=hman]'), hz = t.querySelector('[data-a=hzero]');
+      if (hm) { hm.setAttribute('aria-pressed', String(!this.zero)); hz.setAttribute('aria-pressed', String(this.zero)); }
+      const orig = this.weights.every((w, i) => w === this.base.edges[i][2]);
+      const ob = t.querySelector('[data-a=orig]');
+      if (ob) ob.disabled = orig;
+      const sameMap = !this.isGrid || this.rows.every((r, i) => r === this.base.rows[i]);
+      const rb = t.querySelector('[data-a=resetmap]');
+      if (rb) rb.disabled = sameMap;
+      t.querySelectorAll('[data-t][data-v]').forEach((b) => b.setAttribute('aria-pressed', String(String(this.params[b.dataset.t]) === b.dataset.v)));
+      t.querySelectorAll('input[type=range]').forEach((r) => {
+        r.value = this.params[r.dataset.t];
+        r.parentNode.querySelector('output').textContent = this.params[r.dataset.t];
+      });
+      // tools marked program: true are covered by the program's own output
+      const sameParams = (this.cfg.tools || []).every((x) => x.program || !(x.key in this.params) || JSON.stringify(this.params[x.key]) === JSON.stringify(this.defaults[x.key]));
+      this.syncReset();
+      this.mod.hidden = orig && sameMap && !this.cycle && (this.src === null || this.src === 0) && sameParams;
+    }
+
+    rebuild() {
+      this.pause();
+      const gen = ALGO[this.cfg.algo || this.key];
+      let res;
+      if (this.isGrid) { this.g = this.graph(); res = ALGO.astar(this.g, { zero: this.zero }); }
+      else if (this.kind === 'graph') { this.g = this.graph(); res = gen(this.g, this.src, this.params); }
+      else res = gen(this.params);
+      if (res.graph) {  // the generator decides the drawing (e.g. a recursion tree)
+        this.base = Object.assign({}, GRAPHS[this.cfg.graph] || {}, res.graph);
+        this.g = { n: res.graph.n, edges: res.graph.edges, directed: !!res.graph.directed };
+      }
+      if (res.table) this.T = res.table;
+      this.steps = res.steps;
+      this.buildSvg();
+      this.scrub.max = String(this.steps.length - 1);
+      this.shown = null;
+      this.seek(0, false);
+      this.updateTools();
+    }
+
+    // ---------------- grid (A*)
+    gridGeom() {
+      const { R: RR, C } = this.g, cs = 34;
+      return this.portrait
+        ? { cs, x: (r) => (360 - RR * cs) / 2 + r * cs, y: (r, c) => (640 - C * cs) / 2 + c * cs }
+        : { cs, x: (r, c) => (640 - C * cs) / 2 + c * cs, y: (r) => (360 - RR * cs) / 2 + r * cs };
+    }
+    buildGrid() {
+      const svg = this.svg, { R: RR, C, s, t } = this.g, G = this.gridGeom();
+      svg.textContent = '';
+      this.cEls = []; this.cTxt = [];
+      for (let r = 0; r < RR; r++) {
+        for (let c = 0; c < C; c++) {
+          const sg = (r === s[0] && c === s[1]) || (r === t[0] && c === t[1]);
+          const g = mk('g', { class: 'gc free' + (sg ? ' sg' : ' pick'), 'data-r': r, 'data-c': c }, svg);
+          if (!sg) { g.setAttribute('tabindex', '-1'); }
+          const x = G.x(r, c), y = G.y(r, c);
+          mk('rect', { x: x + 1, y: y + 1, width: G.cs - 2, height: G.cs - 2, rx: 2 }, g);
+          const tx = mk('text', { x: x + G.cs / 2, y: y + G.cs / 2 + 0.5 }, g);
+          if (sg) tx.textContent = r === s[0] && c === s[1] ? 'S' : 'G';
+          this.cEls.push(g); this.cTxt.push(tx);
+        }
+      }
+    }
+    renderGrid(s) {
+      const { C, s: S, t: T } = this.g;
+      s.cells.forEach((st, k) => {
+        const r = Math.floor(k / C), c = k % C;
+        const sg = (r === S[0] && c === S[1]) || (r === T[0] && c === T[1]);
+        this.cEls[k].setAttribute('class', `gc ${st}${sg ? ' sg' : ' pick'}`);
+        if (!sg) this.cTxt[k].textContent = s.ctext[k] || '';
+      });
+    }
+
+    // ---------------- tables (DP)
+    // T: { R, C, rowHead, colHead, arc ('up' | 'down': where arrows within one
+    // row bulge), arcRoom, maxCell }. On a phone a wide table is turned on its side.
+    tableGeom() {
+      const T = this.T, port = this.portrait, flip = port && T.C > T.R;
+      const nr = flip ? T.C : T.R, nc = flip ? T.R : T.C;
+      const rh = (flip ? T.colHead : T.rowHead) || null, ch = (flip ? T.rowHead : T.colHead) || null;
+      const W = port ? 360 : 640, H = port ? 640 : 360, pad = 12;
+      const hw = rh ? Math.max(...rh.map((h) => String(h).length)) * CW + 14 : 0, hh = ch ? 24 : 0;
+      let arc = T.arc || null;
+      if (arc && flip) arc = { up: 'left', down: 'right' }[arc];
+      const side = arc === 'left' || arc === 'right', room = arc ? (T.arcRoom || 56) : 0;
+      const cs = Math.floor(Math.min(T.maxCell || 56, (W - 2 * pad - hw - (side ? room : 0)) / nc, (H - 2 * pad - hh - (side ? 0 : room)) / nr));
+      const tw = hw + nc * cs + (side ? room : 0), th = hh + nr * cs + (side ? 0 : room);
+      const x0 = (W - tw) / 2 + hw + (arc === 'left' ? room : 0), y0 = (H - th) / 2 + hh + (arc === 'up' ? room : 0);
+      const rc = (k) => { const r = Math.floor(k / T.C), c = k % T.C; return flip ? [c, r] : [r, c]; };
+      return { flip, nr, nc, rh, ch, cs, x0, y0, arc, room, rc, cx: (k) => x0 + rc(k)[1] * cs + cs / 2, cy: (k) => y0 + rc(k)[0] * cs + cs / 2 };
+    }
+    buildTable() {
+      const svg = this.svg, T = this.T, G = this.tableGeom();
+      svg.textContent = '';
+      this.TG = G;
+      const defs = mk('defs', {}, svg);
+      ['pick', 'alt'].forEach((st) => {
+        const m = mk('marker', { id: `dpa-${this.key}-${st}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto', class: 'dpah ' + st }, defs);
+        mk('path', { d: 'M0 0.8L10 5L0 9.2z' }, m);
+      });
+      const fs = Math.max(10, Math.min(15, G.cs * 0.33));
+      this.hrEls = (G.rh || []).map((h, r) => {
+        const t = mk('text', { class: 'tch', x: G.x0 - 9, y: G.y0 + r * G.cs + G.cs / 2 + 0.5, 'text-anchor': 'end' }, svg);
+        t.textContent = h;
+        return t;
+      });
+      this.hcEls = (G.ch || []).map((h, c) => {
+        const t = mk('text', { class: 'tch', x: G.x0 + c * G.cs + G.cs / 2, y: G.y0 - 11, 'text-anchor': 'middle' }, svg);
+        t.textContent = h;
+        return t;
+      });
+      this.tcEls = []; this.tcTxt = [];
+      for (let k = 0; k < T.R * T.C; k++) {
+        const [r, c] = G.rc(k), g = mk('g', { class: 'tc idle' }, svg);
+        mk('rect', { x: G.x0 + c * G.cs + 1.5, y: G.y0 + r * G.cs + 1.5, width: G.cs - 3, height: G.cs - 3, rx: 3 }, g);
+        const tx = mk('text', { x: G.x0 + c * G.cs + G.cs / 2, y: G.y0 + r * G.cs + G.cs / 2 + 0.5, 'font-size': fs.toFixed(1) }, g);
+        this.tcEls.push(g); this.tcTxt.push(tx);
+      }
+      this.gA = mk('g', { class: 'dpas' }, svg);
+    }
+    // where a value came from: an arc along the line that has room for arcs,
+    // else a short arrow
+    depPath(a, b) {
+      const G = this.TG, [ra, ca] = G.rc(a), [rb, cb] = G.rc(b), cs = G.cs, f = (v) => v.toFixed(1);
+      const pa = [G.cx(a), G.cy(a)], pb = [G.cx(b), G.cy(b)];
+      const rowArc = ra === rb && ca !== cb && (G.arc === 'up' || G.arc === 'down');
+      const colArc = ca === cb && ra !== rb && (G.arc === 'left' || G.arc === 'right');
+      if (rowArc || colArc) {
+        const sg = G.arc === 'up' || G.arc === 'left' ? -1 : 1, span = rowArc ? Math.abs(ca - cb) : Math.abs(ra - rb);
+        const h = Math.min(G.room - 6, 12 + span * 8);
+        if (rowArc) { const y = pa[1] + sg * (cs / 2 - 2); return `M${f(pa[0])} ${f(y)}Q${f((pa[0] + pb[0]) / 2)} ${f(y + sg * h * 2)} ${f(pb[0])} ${f(y)}`; }
+        const x = pa[0] + sg * (cs / 2 - 2);
+        return `M${f(x)} ${f(pa[1])}Q${f(x + sg * h * 2)} ${f((pa[1] + pb[1]) / 2)} ${f(x)} ${f(pb[1])}`;
+      }
+      const dx = pb[0] - pa[0], dy = pb[1] - pa[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      const e = (cs / 2) / Math.max(Math.abs(ux), Math.abs(uy)) * 0.6;
+      return `M${f(pa[0] + ux * e)} ${f(pa[1] + uy * e)}L${f(pb[0] - ux * e)} ${f(pb[1] - uy * e)}`;
+    }
+    renderTable(s) {
+      const G = this.TG;
+      s.cells.forEach((st, k) => {
+        this.tcEls[k].setAttribute('class', 'tc ' + st);
+        const t = s.ctext[k] === null || s.ctext[k] === undefined ? '' : String(s.ctext[k]);
+        if (this.tcTxt[k].textContent !== t) this.tcTxt[k].textContent = t;
+      });
+      const hr = new Set(s.hr || []), hc = new Set(s.hc || []);
+      (G.flip ? this.hcEls : this.hrEls).forEach((el, r) => el.setAttribute('class', 'tch' + (hr.has(r) ? ' hot' : '')));
+      (G.flip ? this.hrEls : this.hcEls).forEach((el, c) => el.setAttribute('class', 'tch' + (hc.has(c) ? ' hot' : '')));
+      this.gA.textContent = '';
+      (s.deps || []).forEach(([a, b, cls]) => {
+        const st = cls === 'alt' ? 'alt' : 'pick', d = this.depPath(a, b);
+        mk('path', { class: 'dpa-halo', d }, this.gA);
+        mk('path', { class: 'dpa ' + st, d, 'marker-end': `url(#dpa-${this.key}-${st})` }, this.gA);
+      });
+    }
+
+    // ---------------- graphs
+    buildSvg() {
+      if (this.isGrid) { this.buildGrid(); return; }
+      if (this.isTable) { this.buildTable(); return; }
+      const svg = this.svg, key = this.key, pick = this.cfg.source !== undefined;
+      svg.textContent = '';
+      const defs = mk('defs', {}, svg);
+      const marker = (id, cls) => {
+        const m = mk('marker', { id, viewBox: '0 0 10 10', refX: 9.5, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: 'userSpaceOnUse', orient: 'auto', class: cls }, defs);
+        mk('path', { d: 'M0 0.6L10 5L0 9.4z' }, m);
+      };
+      if (this.base.directed) ['idle', 'tree', 'fwd', 'gone', 'bad', 'act', 'path', 'cand'].forEach((s) => marker(`ah-${key}-${s}`, `ah ah-${s}`));
+      ['idle', 'hot', 'path'].forEach((s) => marker(`lh-${key}-${s}`, `lkh ${s}`));
+      marker(`fa-${key}`, 'fa');
+      this.gE = mk('g', { class: 'edges' }, svg);
+      this.gL = mk('g', { class: 'links' }, svg);
+      this.gF = mk('g', { class: 'flowg' }, svg);
+      this.gW = mk('g', { class: 'wls' }, svg);
+      this.gN = mk('g', { class: 'nodes' }, svg);
+      this.eEls = this.g.edges.map(() => mk('path', { class: 'eg idle' }, this.gE));
+      this.hasLabels = !!(this.base.weighted || this.cfg.edgeLabels);
+      this.wText = [];
+      this.wEls = this.hasLabels ? this.g.edges.map(() => {
+        const g = mk('g', { class: 'wl', visibility: 'hidden' }, this.gW);
+        const rect = mk('rect', { y: -9, height: 18, rx: 9 }, g);
+        const text = mk('text', { x: 0, y: 0.5 }, g);
+        this.wText.push(null);
+        return { g, rect, text };
+      }) : null;
+      this.flowBase = mk('path', { class: 'flow-base', visibility: 'hidden' }, this.gF);
+      this.flowDots = mk('path', { class: 'flow-dots', visibility: 'hidden', 'marker-end': `url(#fa-${key})` }, this.gF);
+      this.nEls = []; this.bEls = []; this.badgeText = []; this.lEls = []; this.links = null;
+      for (let k = 0; k < this.base.n; k++) {
+        const g = mk('g', { class: 'nd idle', 'data-k': k }, this.gN);
+        if (pick) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Start from node ${k}`); }
+        mk('circle', { class: 'ring', r: R + 5 }, g);
+        mk('circle', { class: 'srcring', r: R + 5 }, g);
+        mk('circle', { class: 'dot', r: R }, g);
+        mk('text', { class: 'lb', y: 0.5 }, g).textContent = this.base.labels ? this.base.labels[k] : k;
+        const bg = mk('g', { class: 'bd', visibility: 'hidden' }, g);
+        const br = mk('rect', { height: 18, rx: 3 }, bg);
+        const bt = mk('text', {}, bg);
+        this.nEls.push(g); this.bEls.push({ g: bg, r: br, t: bt }); this.badgeText.push(null);
+      }
+    }
+
+    layoutFor(s) {
+      const n = this.base.n;
+      let pos, bends, dirs;
+      if (s.layout === 'line') {
+        const at = Array(n);
+        s.order.forEach((u, k) => { at[u] = k; });
+        pos = at.map((k) => [70 + (k * 500) / Math.max(1, n - 1), 180]);
+        // neighbors in the order get a straight arrow; longer edges arc,
+        // above the line when they leave an even slot, below from an odd one
+        bends = this.g.edges.map(([u, v]) => {
+          const span = at[v] - at[u], a = Math.abs(span);
+          if (a <= 1) return 0;
+          return (at[u] % 2 === 0 ? -1 : 1) * (30 + 38 * (a - 1)) * Math.sign(span);
+        });
+        dirs = Array(n).fill('s');
+      } else {
+        pos = (s.layout === 'custom' && s.pos ? s.pos : this.base.pos).map((p) => p.slice());
+        const has = new Set(this.g.edges.map(([u, v]) => u + ',' + v));
+        bends = this.g.edges.map(([u, v]) => (has.has(v + ',' + u) ? 24 : 0));
+        dirs = this.base.bdir || Array(n).fill('n');
+      }
+      if (this.portrait) { pos = pos.map(([x, y]) => [y, x]); bends = bends.map((b) => -b); }
+      return { pos, bends, dirs };
+    }
+
+    place(L) {
+      this.L = L;
+      const { pos, bends } = L, directed = !!this.base.directed;
+      this.nEls.forEach((g, k) => g.setAttribute('transform', `translate(${pos[k][0].toFixed(1)} ${pos[k][1].toFixed(1)})`));
+      this.g.edges.forEach((e, i) => {
+        const cv = e[0] === e[1] ? this.loop(pos[e[0]], e[0]) : curve(pos[e[0]], pos[e[1]], bends[i], R, directed ? R + 1.5 : R);
+        this.eEls[i].setAttribute('d', cv.d);
+        if (this.wEls) this.wEls[i].g.setAttribute('transform', `translate(${cv.mid[0].toFixed(1)} ${cv.mid[1].toFixed(1)})`);
+      });
+      for (let k = 0; k < this.base.n; k++) this.placeBadge(k);
+      this.placeLinks();
+      this.placeFlow();
+    }
+
+    // an edge from a node to itself: a loop on the side given by base.ldir
+    loop(p, k) {
+      let [dx, dy] = DIR[(this.base.ldir && this.base.ldir[k]) || 'n'];
+      if (this.portrait) [dx, dy] = [dy, dx];
+      const th = Math.atan2(dy, dx), at = (a, r) => [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)];
+      const A = at(th - 0.55, R), B = at(th + 0.55, R + 1.5), C1 = at(th - 0.5, R * 3.3), C2 = at(th + 0.5, R * 3.3), f = (v) => v.toFixed(1);
+      return { d: `M${f(A[0])} ${f(A[1])}C${f(C1[0])} ${f(C1[1])} ${f(C2[0])} ${f(C2[1])} ${f(B[0])} ${f(B[1])}`, mid: at(th, R * 2.4) };
+    }
+
+    placeBadge(k) {
+      const b = this.bEls[k], t = this.badgeText[k];
+      if (!t || !this.L) { b.g.setAttribute('visibility', 'hidden'); return; }
+      b.g.removeAttribute('visibility');
+      const w = t.length * CW + 10, h = 18;
+      let [dx, dy] = DIR[this.L.dirs[k]] || DIR.n;
+      if (this.portrait) [dx, dy] = [dy, dx];
+      const cx = dx * (R + 5 + w / 2), cy = dy * (R + 5 + h / 2);
+      b.r.setAttribute('x', (cx - w / 2).toFixed(1));
+      b.r.setAttribute('y', (cy - h / 2).toFixed(1));
+      b.r.setAttribute('width', w.toFixed(1));
+      b.t.setAttribute('x', cx.toFixed(1));
+      b.t.setAttribute('y', (cy + 0.5).toFixed(1));
+    }
+
+    setLinks(links) {
+      this.links = links;
+      while (this.lEls.length > (links ? links.length : 0)) this.lEls.pop().remove();
+      if (!links) return;
+      links.forEach(([, , cls], i) => {
+        if (!this.lEls[i]) this.lEls[i] = mk('path', {}, this.gL);
+        this.lEls[i].setAttribute('class', 'lk ' + cls);
+        this.lEls[i].setAttribute('marker-end', `url(#lh-${this.key}-${cls})`);
+      });
+      this.placeLinks();
+    }
+
+    placeLinks() {
+      if (!this.links || !this.L) return;
+      this.links.forEach(([a, b], i) => {
+        if (!this.lEls[i]) return;
+        const bend = (this.cfg.linkBend || 0) * (this.portrait ? -1 : 1);
+        this.lEls[i].setAttribute('d', curve(this.L.pos[a], this.L.pos[b], bend, R + 1, R + 2).d);
+      });
+    }
+
+    placeFlow() {
+      const f = this.flow;
+      if (!f || !this.L) {
+        this.flowBase.setAttribute('visibility', 'hidden');
+        this.flowDots.setAttribute('visibility', 'hidden');
+        return;
+      }
+      const [a, b, ei] = f, e = this.g.edges[ei];
+      const bend = this.L.bends[ei] * (a === e[0] ? 1 : -1);
+      const cv = a === b ? this.loop(this.L.pos[a], a) : curve(this.L.pos[a], this.L.pos[b], bend, R, R + 2);
+      for (const el of [this.flowBase, this.flowDots]) { el.setAttribute('d', cv.d); el.removeAttribute('visibility'); }
+    }
+
+    animateTo(L) {
+      cancelAnimationFrame(this.anim);
+      const from = this.L, t0 = performance.now(), dur = 750;
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const frame = (now) => {
+        const t = Math.min(1, (now - t0) / dur), e = ease(t);
+        if (t >= 1) { this.place(L); return; }
+        this.place({
+          pos: from.pos.map((p, k) => [p[0] + (L.pos[k][0] - p[0]) * e, p[1] + (L.pos[k][1] - p[1]) * e]),
+          bends: from.bends.map((b, i) => b + (L.bends[i] - b) * e),
+          dirs: e < 0.5 ? from.dirs : L.dirs,
+        });
+        this.anim = requestAnimationFrame(frame);
+      };
+      this.anim = requestAnimationFrame(frame);
+    }
+
+    seek(i, animate) {
+      this.i = Math.max(0, Math.min(this.steps.length - 1, i));
+      const s = this.steps[this.i];
+
+      if (this.isGrid) {
+        this.renderGrid(s);
+      } else if (this.isTable) {
+        this.renderTable(s);
+      } else {
+        const shape = s.layout + (s.order ? ':' + s.order.join(',') : '') + (s.layout === 'custom' && s.pos ? ':' + s.pos.map((p) => p.map(Math.round).join(',')).join(';') : '');
+        this.setLinks(s.links);
+        if (shape !== this.shown) {
+          const L = this.layoutFor(s);
+          if (animate && this.shown !== null && this.L && !reduce.matches) this.animateTo(L);
+          else { cancelAnimationFrame(this.anim); this.place(L); }
+          this.shown = shape;
+        }
+
+        s.node.forEach((st, k) => {
+          const g = this.nEls[k];
+          let cls = 'nd ' + st;
+          if (k === this.src) cls += ' src';
+          if (this.cfg.source !== undefined) cls += ' pick';
+          if (s.ncol[k] !== null) {
+            cls += ' comp';
+            g.style.setProperty('--c', PALETTE[s.ncol[k] % PALETTE.length]);
+            g.style.setProperty('--ct', PTINT[s.ncol[k] % PALETTE.length]);
+          } else { g.style.removeProperty('--c'); g.style.removeProperty('--ct'); }
+          g.setAttribute('class', cls);
+          if (this.badgeText[k] !== s.badge[k]) {
+            this.badgeText[k] = s.badge[k];
+            this.bEls[k].t.textContent = s.badge[k] || '';
+            this.placeBadge(k);
+          }
+          this.bEls[k].g.setAttribute('class', s.hot[k] ? 'bd hot' : 'bd');
+        });
+
+        s.edge.forEach((st, i) => {
+          const el = this.eEls[i], comp = st === 'tree' && s.ecol[i] !== null;
+          el.setAttribute('class', 'eg ' + st + (comp ? ' comp' : ''));
+          if (comp) el.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else el.style.removeProperty('--c');
+          if (this.base.directed) el.setAttribute('marker-end', `url(#ah-${this.key}-${['bridge', 'back'].includes(st) ? 'idle' : st})`);
+          if (this.wEls) {
+            const w = this.wEls[i];
+            const txt = s.elabel ? s.elabel[i] : this.base.weighted ? minus(this.g.edges[i][2]) : null;
+            if (txt !== this.wText[i]) {
+              this.wText[i] = txt;
+              if (txt === null) w.g.setAttribute('visibility', 'hidden');
+              else {
+                w.g.removeAttribute('visibility');
+                w.text.textContent = txt;
+                const wd = String(txt).length * CW + 10;
+                w.rect.setAttribute('x', (-wd / 2).toFixed(1));
+                w.rect.setAttribute('width', wd.toFixed(1));
+              }
+            }
+            w.g.setAttribute('class', 'wl ' + st + (comp ? ' comp' : '') + (this.base.weighted && this.g.edges[i][2] < 0 ? ' neg' : ''));
+            if (comp) w.g.style.setProperty('--c', PALETTE[s.ecol[i] % PALETTE.length]); else w.g.style.removeProperty('--c');
+          }
+        });
+
+        this.flow = s.flow;
+        this.placeFlow();
+      }
+
+      this.say.innerHTML = s.text;
+      this.ds.innerHTML = s.panel;
+
+      const want = new Set();
+      s.line.forEach((k) => (this.code.marks[k] || []).forEach((x) => want.add(x)));
+      this.lineEls.forEach((el, x) => el.classList.toggle('on', want.has(x)));
+      if (want.size) this.scrollCode(Math.min(...want), Math.max(...want));
+
+      this.scrub.value = String(this.i);
+      this.count.textContent = `${this.i + 1} / ${this.steps.length}`;
+      const atStart = this.i === 0, atEnd = this.i === this.steps.length - 1;
+      this.btns.first.disabled = atStart; this.btns.prev.disabled = atStart;
+      this.btns.next.disabled = atEnd; this.btns.last.disabled = atEnd;
+    }
+
+    scrollCode(a, b) {
+      const body = this.codeBody;
+      if (body.scrollHeight <= body.clientHeight + 2) return;
+      const top = this.lineEls[a].offsetTop, bottom = this.lineEls[b].offsetTop + this.lineEls[b].offsetHeight;
+      if (top >= body.scrollTop + 12 && bottom <= body.scrollTop + body.clientHeight - 12) return;
+      body.scrollTo({ top: Math.max(0, top - body.clientHeight * 0.3), behavior: reduce.matches ? 'auto' : 'smooth' });
+    }
+
+    toggle() { if (this.playing) this.pause(); else this.play(); }
+    play() {
+      if (this.i >= this.steps.length - 1) this.seek(0, false);
+      this.playing = true;
+      this.playBtn.innerHTML = ICON.pause; this.playBtn.setAttribute('aria-label', 'Pause');
+      this.say.setAttribute('aria-live', 'off');
+      this.tick();
+    }
+    pause() {
+      if (!this.playing) return;
+      this.playing = false; clearTimeout(this.timer);
+      this.playBtn.innerHTML = ICON.play; this.playBtn.setAttribute('aria-label', 'Play');
+      this.say.setAttribute('aria-live', 'polite');
+    }
+    tick() {
+      clearTimeout(this.timer);
+      if (!this.playing) return;
+      const s = this.steps[this.i];
+      const delay = ((s.fast ? 0.5 : 1) * (s.layout === 'line' ? 1.6 : 1) * (this.cfg.tempo || 1) * 1300) / this.speed;
+      this.timer = setTimeout(() => {
+        if (this.i < this.steps.length - 1) { this.seek(this.i + 1, true); this.tick(); } else this.pause();
+      }, delay);
+    }
+  }
+
+  // ----------------------------------------------------------------- tabs
+  const KEYS = Array.from(document.querySelectorAll('[role=tab]')).map((t) => t.id.slice(2));
+  const players = {};
+  const tabEl = (k) => document.getElementById('t-' + k);
+  function select(key, opts) {
+    KEYS.forEach((k) => {
+      const on = k === key;
+      tabEl(k).setAttribute('aria-selected', String(on));
+      tabEl(k).tabIndex = on ? 0 : -1;
+      document.getElementById('p-' + k).hidden = !on;
+      if (!on && players[k]) players[k].pause();
+    });
+    if (!players[key]) players[key] = new Player(document.querySelector(`#p-${key} .player`), key);
+    if (opts && opts.focus) tabEl(key).focus();
+    if (opts && opts.hash) history.replaceState(null, '', '#' + key);
+    if (opts && opts.scroll) {
+      // the new panel should start right under the (sticky) tab bar
+      const intro = document.querySelector('.intro');
+      const y = intro.offsetTop + intro.offsetHeight;
+      if (window.scrollY > y || opts.scroll === 'always') window.scrollTo({ top: y, behavior: reduce.matches ? 'auto' : 'smooth' });
+    }
+  }
+
+  function init() {
+    window.TT.buildSnippets();
+    const bar = document.querySelector('.tabs');
+    bar.addEventListener('click', (ev) => {
+      const t = ev.target.closest('[role=tab]');
+      if (t) select(t.id.slice(2), { hash: true, scroll: true });
+    });
+    bar.addEventListener('keydown', (ev) => {
+      const i = KEYS.indexOf(document.activeElement.id.slice(2));
+      if (i < 0) return;
+      let j = -1;
+      if (ev.key === 'ArrowRight') j = (i + 1) % KEYS.length;
+      else if (ev.key === 'ArrowLeft') j = (i - 1 + KEYS.length) % KEYS.length;
+      else if (ev.key === 'Home') j = 0;
+      else if (ev.key === 'End') j = KEYS.length - 1;
+      if (j >= 0) { ev.preventDefault(); select(KEYS[j], { focus: true, hash: true }); }
+    });
+    window.addEventListener('hashchange', () => {
+      const k = location.hash.slice(1);
+      if (KEYS.includes(k)) select(k, { scroll: 'always' });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) Object.values(players).forEach((p) => p.pause());
+    });
+    const k = location.hash.slice(1);
+    select(KEYS.includes(k) ? k : KEYS[0]);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

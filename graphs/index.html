@@ -226,6 +226,50 @@ code, .k { color: var(--bright); }
 .gc.pick { cursor: pointer; }
 .gc.pick:hover rect { stroke: var(--dim); }
 
+/* recursion trees: calls not made yet, answers reused, answers recomputed */
+.nd.hid, .eg.hid { visibility: hidden; }
+.nd.hit .dot { stroke: #3ee8ff; fill: #06262b; stroke-dasharray: 4 3; }
+.nd.hit .lb { fill: #3ee8ff; }
+.nd.dup .dot { stroke: var(--red); fill: #2e0d0d; }
+.nd.dup .lb { fill: #ffb3b3; }
+.nd.dup.cur .dot { fill: var(--red); }
+.nd.dup.cur .lb { fill: #2a0606; }
+/* DP tables */
+.tc rect { fill: #060b07; stroke: #0f2a19; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.tc text { fill: var(--dim); text-anchor: middle; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tc.idle text { fill: #1b4d2e; }
+.tc.done rect { fill: #0b2615; stroke: #17603a; }
+.tc.done text { fill: var(--bright); }
+.tc.inp rect { fill: var(--panel); stroke: #155230; }
+.tc.inp text { fill: var(--text); }
+.tc.off rect { fill: transparent; stroke: #0a1d11; }
+.tc.off text { fill: #123a22; }
+.tc.dep rect { stroke: var(--amber); stroke-width: 2; }
+.tc.dep text { fill: var(--amber); }
+.tc.alt rect { stroke: #1e9e5c; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.tc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.tc.cur text { fill: #1a1100; font-weight: 700; }
+.tc.path rect { fill: #138a3e; stroke: var(--green); }
+.tc.path text { fill: #eafff0; font-weight: 700; }
+.tc.bad rect { stroke: var(--red); stroke-width: 2; }
+.tc.bad text { fill: var(--red); }
+.tch { fill: var(--dim); font-size: 12px; dominant-baseline: central; }
+.tch.hot { fill: var(--amber); font-weight: 700; }
+.dpa { fill: none; stroke: var(--amber); stroke-width: 2; }
+.dpa.alt { stroke: #2f9a5d; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.dpa-halo { fill: none; stroke: var(--bg); stroke-width: 5; opacity: .85; }
+.dpah path, path.dpah { fill: var(--amber); }
+.dpah.alt path, path.dpah.alt { fill: #2f9a5d; }
+/* tools: text inputs, a slider, inline errors */
+.tfield, .trange { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.tfield input { background: var(--bg); border: 1px solid var(--line); color: var(--bright); font-size: 12px; padding: 3px 7px; min-width: 0; }
+.tfield input:focus { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.tfield input[aria-invalid=true] { border-color: var(--red); }
+.trange output { color: var(--bright); font-weight: 700; display: inline-block; min-width: 1.4em; }
+.trange input { accent-color: var(--green); width: 110px; }
+.terr { color: #ff8f8f; flex-basis: 100%; }
+.terr:empty { display: none; }
+
 /* ---------- code ---------- */
 .pl-code { display: flex; flex-direction: column; }
 .code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -279,6 +323,11 @@ code, .k { color: var(--bright); }
 .compare th, .compare td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
 .compare th { color: var(--dim); font-weight: 400; }
 
+sup { font-size: .72em; line-height: 0; position: relative; top: -.42em; vertical-align: baseline; }
+.recipe { margin: 0; display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: 7px 12px; max-width: 76ch; }
+.recipe dt { color: var(--amber); font-size: 12px; padding-top: 2px; }
+.recipe dd { margin: 0; }
+
 /* ---------- reference ---------- */
 .ref { border-top: 1px solid var(--line); margin-top: 26px; padding: 28px 0 10px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px 48px; }
 .ref h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
@@ -311,7 +360,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nd.cur .ring, .flow-dots, .intro h1 .cur { animation: none; }
-  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td { transition: none; }
+  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td, .tc rect { transition: none; }
 }
 </style>
 </head>
@@ -322,6 +371,8 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
   <div class="top-in">
     <a class="logo" href="./">GRAPHS<small>// graph algorithms, step by step</small></a>
     <span class="sp"></span>
+    <a class="back" href="/dp/">dp</a>
+    <a class="back" href="/np/">p vs np</a>
     <a class="back" href="/">← termit.dev</a>
   </div>
 </header>
@@ -330,7 +381,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 <div class="wrap">
   <section class="intro">
     <h1>Graph algorithms, step by step<span class="cur" aria-hidden="true"></span></h1>
-    <p>Twelve algorithms that nearly every graph interview question is built from, grouped by the question they answer. Each tab explains one and runs it on a small graph you can step through: the colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on. For telling hard problems from easy ones, see <a href="/np/">P vs NP</a>.</p>
+    <p>Twelve algorithms that nearly every graph interview question is built from, grouped by the question they answer. Each tab explains one and runs it on a small graph you can step through: the colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on. For telling hard problems from easy ones, see <a href="/np/">P vs NP</a>; for problems solved by filling in a table, <a href="/dp/">dynamic programming</a>.</p>
   </section>
 </div>
 
@@ -881,6 +932,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
       <tr><td>Shortest path, some weights negative</td><td><a href="#bellman">Bellman–Ford</a></td><td>O(V · E)</td></tr>
       <tr><td>Every pair of nodes, V up to a few hundred</td><td><a href="#floyd">Floyd–Warshall</a></td><td>O(V³)</td></tr>
       <tr><td>Shortest or longest path in a DAG</td><td><a href="#topo">topo order</a> + DP</td><td>O(V + E)</td></tr>
+      <tr><td>Best total in exactly k moves, or within k stops</td><td><a href="/dp/#route">DP over (moves, node)</a></td><td>O(k · E)</td></tr>
       <tr><td>Visit everything, count components, flood fill</td><td><a href="#dfs">DFS</a> or BFS</td><td>O(V + E)</td></tr>
       <tr><td>Does a directed graph have a cycle?</td><td>DFS, 3 states · or Kahn</td><td>O(V + E)</td></tr>
       <tr><td>Order tasks that depend on each other</td><td><a href="#topo">topological sort</a></td><td>O(V + E)</td></tr>
@@ -909,7 +961,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 </div>
 </main>
 
-<footer><div class="wrap">no cookies · no trackers · every program on this page compiles · <a href="/">termit.dev</a></div></footer>
+<footer><div class="wrap">no cookies · no trackers · every program on this page compiles · <a href="/dp/">dynamic programming</a> · <a href="/np/">p vs np</a> · <a href="/">termit.dev</a></div></footer>
 
 <script type="text/plain" id="src-bfs">
 #include <algorithm>
@@ -2830,24 +2882,10 @@ int findCheapestPrice(int n,
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
-/* Graph player: renders a step list from algos.js as an animated SVG graph
-   (or grid), a data-structure panel, narration and a C++ listing with the
-   live line lit. */
+/* The graphs page's tabs: the example graph each one runs on, its tools
+   and its legend. The player in app.js reads this as window.PLAYER. */
 (function () {
   'use strict';
-  const ALGO = window.ALGO;
-  const R = 19;           // node radius
-  const CW = 7.2;         // JetBrains Mono advance at 12px
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const PALETTE = ['#00ff41', '#3ee8ff', '#c69cff', '#ff7ab8'];
-  const tint = (hex, a) => {
-    const bg = [5, 8, 5];
-    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    return `rgb(${c.map((v, i) => Math.round(bg[i] + (v - bg[i]) * a)).join(',')})`;
-  };
-  const PTINT = PALETTE.map((c) => tint(c, 0.2));
-  const minus = (x) => String(x).replace('-', '−');
-
   // ------------------------------------------------------------- graphs
   const GRID_ROWS = ['................', '................', '................', '.......#........', '.......#........',
     '.......#........', '................', '................', '................'];
@@ -2956,6 +2994,29 @@ int findCheapestPrice(int n,
     },
   };
 
+  window.PLAYER = { algo: window.ALGO, graphs: GRAPHS, ui: UI };
+})();
+</script>
+<script>
+/* Graph player: renders a step list from algos.js as an animated SVG graph
+   (or grid), a data-structure panel, narration and a C++ listing with the
+   live line lit. */
+(function () {
+  'use strict';
+  const CONF = window.PLAYER;  // per page: algo (step generators), graphs, ui (tab settings)
+  const ALGO = CONF.algo, GRAPHS = CONF.graphs || {}, UI = CONF.ui;
+  const R = 19;           // node radius
+  const CW = 7.2;         // JetBrains Mono advance at 12px
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const PALETTE = ['#00ff41', '#3ee8ff', '#c69cff', '#ff7ab8'];
+  const tint = (hex, a) => {
+    const bg = [5, 8, 5];
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return `rgb(${c.map((v, i) => Math.round(bg[i] + (v - bg[i]) * a)).join(',')})`;
+  };
+  const PTINT = PALETTE.map((c) => tint(c, 0.2));
+  const minus = (x) => String(x).replace('-', '−');
+
   const { esc, parseCode, linesHTML, copyText, download, mk } = window.TT;
 
   // ----------------------------------------------------------- geometry
@@ -3002,6 +3063,10 @@ int findCheapestPrice(int n,
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="nd ${st}"><circle class="dot" cx="13" cy="7" r="5"/></g></svg>`;
       } else if (kind === 'c') {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="gc ${st}"><rect x="6" y="0.5" width="13" height="13"/></g></svg>`;
+      } else if (kind === 't') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="tc ${st}"><rect x="6" y="0.5" width="13" height="13" rx="2"/></g></svg>`;
+      } else if (kind === 'a') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="dpa ${st}" d="M2 7H18"/><path class="dpah ${st}" d="M17 3L24 7L17 11z"/></svg>`;
       } else if (kind === 'l') {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="lk ${st}" d="M2 7H19"/><path class="lkh ${st}" d="M18 3L24 7L18 11z"/></svg>`;
       } else if (st === 'flow') {
@@ -3017,13 +3082,19 @@ int findCheapestPrice(int n,
   class Player {
     constructor(host, key) {
       this.host = host; this.key = key; this.cfg = UI[key];
-      this.base = GRAPHS[this.cfg.graph];
-      this.isGrid = !!this.cfg.grid;
+      // graph (default), grid (A*), tree (the generator draws the graph), table (DP)
+      this.kind = this.cfg.kind || (this.cfg.grid ? 'grid' : 'graph');
+      this.isGrid = this.kind === 'grid';
+      this.isTable = this.kind === 'table';
+      this.base = GRAPHS[this.cfg.graph] || { n: 0, edges: [] };
       this.weights = this.base.edges ? this.base.edges.map((e) => e[2]) : [];
       this.rows = this.isGrid ? this.base.rows.slice() : null;
       this.zero = false;
       this.src = this.cfg.source === undefined ? null : this.cfg.source;
       this.cycle = false;
+      this.texts = {}; this.inputErr = false;
+      this.params = this.defaultParams();
+      this.defaults = Object.assign({}, this.params);
       this.i = 0; this.playing = false; this.speed = 1; this.timer = 0;
       this.portrait = false; this.shown = null; this.anim = 0; this.L = null;
       this.code = parseCode(document.getElementById('src-' + key).textContent);
@@ -3033,16 +3104,81 @@ int findCheapestPrice(int n,
       this.rebuild();
     }
 
+    // settings from cfg.tools: seg (one of a few), range (a number), input (text,
+    // checked by its parse()), button (random / reset), hint
+    defaultParams() {
+      const p = {};
+      (this.cfg.tools || []).forEach((t) => {
+        if (t.type === 'seg') p[t.key] = t.value !== undefined ? t.value : t.options[0][0];
+        else if (t.type === 'range') p[t.key] = t.value;
+        else if (t.type === 'input') { this.texts[t.key] = t.value; p[t.key] = t.parse(t.value).value; }
+      });
+      return p;
+    }
+
     toolsHTML() {
       const c = this.cfg, t = [];
       if (c.source !== undefined) t.push(`<span class="tool-src">start <b class="n">${this.src}</b></span><span class="hint">click a node to start there</span>`);
-      if (c.shuffle) t.push('<button class="tbtn" type="button" data-a="shuffle">shuffle weights</button><button class="tbtn" type="button" data-a="orig">original weights</button>');
+      if (c.shuffle) t.push(`<button class="tbtn" type="button" data-a="shuffle">${c.shuffleLabel || 'shuffle weights'}</button><button class="tbtn" type="button" data-a="orig">${c.origLabel || 'original weights'}</button>`);
       if (c.extra) t.push(`<button class="tbtn" type="button" data-a="cycle" aria-pressed="false">${c.extra[0]}</button><span class="hint">${c.extra[1]}</span>`);
       if (c.grid) {
         t.push('<span class="seg" role="group" aria-label="Heuristic"><button class="tbtn" type="button" data-a="hman" aria-pressed="true">h = Manhattan</button><button class="tbtn" type="button" data-a="hzero" aria-pressed="false">h = 0 (Dijkstra)</button></span>');
         t.push('<button class="tbtn" type="button" data-a="resetmap">reset walls</button><span class="hint">click cells to draw walls</span>');
       }
+      const tools = c.tools || [];
+      tools.forEach((tl) => {
+        if (tl.type === 'seg') t.push(`<span class="seg" role="group" aria-label="${tl.label}">${tl.options.map(([v, l]) => `<button class="tbtn" type="button" data-t="${tl.key}" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</span>`);
+        else if (tl.type === 'range') t.push(`<label class="trange"><span>${tl.label} <output>${tl.value}</output></span><input type="range" data-t="${tl.key}" min="${tl.min}" max="${tl.max}" value="${tl.value}"></label>`);
+        else if (tl.type === 'input') t.push(`<label class="tfield"><span>${tl.label}</span><input type="text" data-t="${tl.key}" value="${esc(tl.value)}" size="${tl.size || 10}" spellcheck="false" autocomplete="off" autocapitalize="off"></label>`);
+        else if (tl.type === 'button') t.push(`<button class="tbtn" type="button" data-a="${tl.act}">${tl.label}</button>`);
+        else if (tl.type === 'hint') t.push(`<span class="hint">${tl.text}</span>`);
+      });
+      if (tools.some((tl) => tl.type === 'input')) t.push('<button class="tbtn" type="button" data-a="run">run</button><span class="terr" role="alert"></span>');
       return t.join('');
+    }
+
+    setParam(key, raw) {
+      const tl = this.cfg.tools.find((x) => x.key === key);
+      let v = raw;
+      if (tl.type === 'seg') v = tl.options.find(([ov]) => String(ov) === String(raw))[0];
+      if (this.params[key] === v) return;
+      this.params[key] = v;
+      this.rebuild();
+    }
+    fields() { return Array.from(this.host.querySelectorAll('.pl-tools input[type=text]')); }
+    fillInputs(texts) { this.fields().forEach((f) => { if (texts[f.dataset.t] !== undefined) f.value = texts[f.dataset.t]; }); }
+    // parse every text field; show the first problem next to them; apply if all fine
+    checkInputs(apply) {
+      const errs = [], vals = {};
+      this.fields().forEach((f) => {
+        const tl = this.cfg.tools.find((x) => x.key === f.dataset.t), r = tl.parse(f.value);
+        f.setAttribute('aria-invalid', String(!!r.error));
+        if (r.error) errs.push(r.error); else vals[tl.key] = r.value;
+      });
+      if (!errs.length && this.cfg.check) {
+        const e = this.cfg.check(Object.assign({}, this.params, vals));
+        if (e) errs.push(e);
+      }
+      this.inputErr = errs.length > 0;
+      this.host.querySelector('.terr').textContent = errs[0] || '';
+      if (apply && !errs.length) {
+        Object.assign(this.params, vals);
+        this.fields().forEach((f) => { this.texts[f.dataset.t] = f.value; });
+        this.rebuild();
+      }
+      return !errs.length;
+    }
+    // "original" stays clickable while anything typed or applied differs from it
+    syncReset() {
+      const rs = this.host.querySelector('.pl-tools [data-a=reset]');
+      if (!rs) return;
+      const ins = this.cfg.tools.filter((x) => x.type === 'input');
+      rs.disabled = ins.every((x) => this.texts[x.key] === x.value) && this.fields().every((f) => f.value === ins.find((x) => x.key === f.dataset.t).value);
+    }
+    runInputs() {
+      if (this.checkInputs(true)) return;
+      const bad = this.host.querySelector('.pl-tools input[aria-invalid=true]');
+      if (bad) bad.focus();
     }
 
     build() {
@@ -3051,7 +3187,7 @@ int findCheapestPrice(int n,
         <div class="pl-stage">
           <div class="pl-tools">${this.toolsHTML()}</div>
           <div class="pl-svgwrap" tabindex="0" aria-label="Animated ${c.name}. Left and right arrow keys step through it, space plays and pauses.">
-            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : 'Graph'} for the ${c.name} walkthrough"></svg>
+            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : this.isTable ? 'Table' : 'Graph'} for the ${c.name} walkthrough"></svg>
           </div>
           <div class="pl-ctrl">
             <button class="btn" type="button" data-a="first" aria-label="Back to the first step">${ICON.first}</button>
@@ -3076,7 +3212,7 @@ int findCheapestPrice(int n,
           <div class="code-run">
             <div class="cmd"><b>$</b> g++ -std=c++17 ${c.file} &amp;&amp; ./a.out</div>
             <pre class="out">${esc(this.output)}</pre>
-            <p class="mod" hidden>You changed the ${this.isGrid ? 'map' : 'graph'} above; the program still runs the original one${c.source !== undefined ? ' from node 0' : ''}.</p>
+            <p class="mod" hidden>${c.modText || `You changed the ${this.isGrid ? 'map' : 'graph'} above; the program still runs the original one${c.source !== undefined ? ' from node 0' : ''}.`}</p>
           </div>
         </div>`;
       const $ = (s) => this.host.querySelector(s);
@@ -3088,6 +3224,8 @@ int findCheapestPrice(int n,
       this.btns = { first: $('[data-a=first]'), prev: $('[data-a=prev]'), next: $('[data-a=next]'), last: $('[data-a=last]') };
 
       this.host.addEventListener('click', (ev) => {
+        const sb = ev.target.closest('[data-t][data-v]');
+        if (sb) { this.setParam(sb.dataset.t, sb.dataset.v); return; }
         const b = ev.target.closest('[data-a]');
         if (b) { this.action(b.dataset.a, b); return; }
         const nd = ev.target.closest('.nd.pick');
@@ -3103,6 +3241,11 @@ int findCheapestPrice(int n,
         else if (cell) { ev.preventDefault(); ev.stopPropagation(); this.toggleWall(+cell.dataset.r, +cell.dataset.c); }
       });
       this.host.querySelector('.pl-stage').addEventListener('keydown', (ev) => this.key_(ev));
+      this.host.querySelectorAll('.pl-tools input[type=range]').forEach((r) => r.addEventListener('input', () => this.setParam(r.dataset.t, +r.value)));
+      this.fields().forEach((f) => {
+        f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); this.runInputs(); } });
+        f.addEventListener('input', () => { if (this.inputErr) this.checkInputs(false); this.syncReset(); });
+      });
       this.scrub.addEventListener('input', () => { this.pause(); this.seek(+this.scrub.value, false); });
       $('.speed').addEventListener('change', (ev) => { this.speed = +ev.target.value; if (this.playing) this.tick(); });
 
@@ -3114,7 +3257,7 @@ int findCheapestPrice(int n,
           if (p !== this.portrait) {
             this.portrait = p;
             this.svg.setAttribute('viewBox', p ? '0 0 360 640' : '0 0 640 360');
-            if (this.isGrid) this.buildSvg();
+            if (this.isGrid || this.isTable) this.buildSvg();
             this.shown = null;
             this.seek(this.i, false);
           }
@@ -3146,9 +3289,21 @@ int findCheapestPrice(int n,
         case 'copy': copyText(this.code.text, btn); break;
         case 'dl': download(this.code.text, this.cfg.file); break;
         case 'shuffle': {
-          const m = this.base.edges.length, w = Array.from({ length: m }, (_, i) => i + 1);
-          for (let i = m - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; }
+          const m = this.base.edges.length;
+          let w;
+          if (typeof this.cfg.shuffle === 'function') w = this.cfg.shuffle(m);
+          else {
+            w = Array.from({ length: m }, (_, i) => i + 1);
+            for (let i = m - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; }
+          }
           this.weights = w; this.rebuild(); break;
+        }
+        case 'run': this.runInputs(); break;
+        case 'random': this.fillInputs(this.cfg.random()); this.runInputs(); break;
+        case 'reset': {
+          const d = {};
+          this.cfg.tools.forEach((x) => { if (x.type === 'input') d[x.key] = x.value; });
+          this.fillInputs(d); this.runInputs(); break;
         }
         case 'orig': this.weights = this.base.edges.map((e) => e[2]); this.rebuild(); break;
         case 'cycle': this.cycle = !this.cycle; this.rebuild(); break;
@@ -3196,13 +3351,30 @@ int findCheapestPrice(int n,
       const sameMap = !this.isGrid || this.rows.every((r, i) => r === this.base.rows[i]);
       const rb = t.querySelector('[data-a=resetmap]');
       if (rb) rb.disabled = sameMap;
-      this.mod.hidden = orig && sameMap && !this.cycle && (this.src === null || this.src === 0);
+      t.querySelectorAll('[data-t][data-v]').forEach((b) => b.setAttribute('aria-pressed', String(String(this.params[b.dataset.t]) === b.dataset.v)));
+      t.querySelectorAll('input[type=range]').forEach((r) => {
+        r.value = this.params[r.dataset.t];
+        r.parentNode.querySelector('output').textContent = this.params[r.dataset.t];
+      });
+      // tools marked program: true are covered by the program's own output
+      const sameParams = (this.cfg.tools || []).every((x) => x.program || !(x.key in this.params) || JSON.stringify(this.params[x.key]) === JSON.stringify(this.defaults[x.key]));
+      this.syncReset();
+      this.mod.hidden = orig && sameMap && !this.cycle && (this.src === null || this.src === 0) && sameParams;
     }
 
     rebuild() {
       this.pause();
-      this.g = this.graph();
-      this.steps = this.isGrid ? ALGO.astar(this.g, { zero: this.zero }).steps : ALGO[this.key](this.g, this.src).steps;
+      const gen = ALGO[this.cfg.algo || this.key];
+      let res;
+      if (this.isGrid) { this.g = this.graph(); res = ALGO.astar(this.g, { zero: this.zero }); }
+      else if (this.kind === 'graph') { this.g = this.graph(); res = gen(this.g, this.src, this.params); }
+      else res = gen(this.params);
+      if (res.graph) {  // the generator decides the drawing (e.g. a recursion tree)
+        this.base = Object.assign({}, GRAPHS[this.cfg.graph] || {}, res.graph);
+        this.g = { n: res.graph.n, edges: res.graph.edges, directed: !!res.graph.directed };
+      }
+      if (res.table) this.T = res.table;
+      this.steps = res.steps;
       this.buildSvg();
       this.scrub.max = String(this.steps.length - 1);
       this.shown = null;
@@ -3244,9 +3416,93 @@ int findCheapestPrice(int n,
       });
     }
 
+    // ---------------- tables (DP)
+    // T: { R, C, rowHead, colHead, arc ('up' | 'down': where arrows within one
+    // row bulge), arcRoom, maxCell }. On a phone a wide table is turned on its side.
+    tableGeom() {
+      const T = this.T, port = this.portrait, flip = port && T.C > T.R;
+      const nr = flip ? T.C : T.R, nc = flip ? T.R : T.C;
+      const rh = (flip ? T.colHead : T.rowHead) || null, ch = (flip ? T.rowHead : T.colHead) || null;
+      const W = port ? 360 : 640, H = port ? 640 : 360, pad = 12;
+      const hw = rh ? Math.max(...rh.map((h) => String(h).length)) * CW + 14 : 0, hh = ch ? 24 : 0;
+      let arc = T.arc || null;
+      if (arc && flip) arc = { up: 'left', down: 'right' }[arc];
+      const side = arc === 'left' || arc === 'right', room = arc ? (T.arcRoom || 56) : 0;
+      const cs = Math.floor(Math.min(T.maxCell || 56, (W - 2 * pad - hw - (side ? room : 0)) / nc, (H - 2 * pad - hh - (side ? 0 : room)) / nr));
+      const tw = hw + nc * cs + (side ? room : 0), th = hh + nr * cs + (side ? 0 : room);
+      const x0 = (W - tw) / 2 + hw + (arc === 'left' ? room : 0), y0 = (H - th) / 2 + hh + (arc === 'up' ? room : 0);
+      const rc = (k) => { const r = Math.floor(k / T.C), c = k % T.C; return flip ? [c, r] : [r, c]; };
+      return { flip, nr, nc, rh, ch, cs, x0, y0, arc, room, rc, cx: (k) => x0 + rc(k)[1] * cs + cs / 2, cy: (k) => y0 + rc(k)[0] * cs + cs / 2 };
+    }
+    buildTable() {
+      const svg = this.svg, T = this.T, G = this.tableGeom();
+      svg.textContent = '';
+      this.TG = G;
+      const defs = mk('defs', {}, svg);
+      ['pick', 'alt'].forEach((st) => {
+        const m = mk('marker', { id: `dpa-${this.key}-${st}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto', class: 'dpah ' + st }, defs);
+        mk('path', { d: 'M0 0.8L10 5L0 9.2z' }, m);
+      });
+      const fs = Math.max(10, Math.min(15, G.cs * 0.33));
+      this.hrEls = (G.rh || []).map((h, r) => {
+        const t = mk('text', { class: 'tch', x: G.x0 - 9, y: G.y0 + r * G.cs + G.cs / 2 + 0.5, 'text-anchor': 'end' }, svg);
+        t.textContent = h;
+        return t;
+      });
+      this.hcEls = (G.ch || []).map((h, c) => {
+        const t = mk('text', { class: 'tch', x: G.x0 + c * G.cs + G.cs / 2, y: G.y0 - 11, 'text-anchor': 'middle' }, svg);
+        t.textContent = h;
+        return t;
+      });
+      this.tcEls = []; this.tcTxt = [];
+      for (let k = 0; k < T.R * T.C; k++) {
+        const [r, c] = G.rc(k), g = mk('g', { class: 'tc idle' }, svg);
+        mk('rect', { x: G.x0 + c * G.cs + 1.5, y: G.y0 + r * G.cs + 1.5, width: G.cs - 3, height: G.cs - 3, rx: 3 }, g);
+        const tx = mk('text', { x: G.x0 + c * G.cs + G.cs / 2, y: G.y0 + r * G.cs + G.cs / 2 + 0.5, 'font-size': fs.toFixed(1) }, g);
+        this.tcEls.push(g); this.tcTxt.push(tx);
+      }
+      this.gA = mk('g', { class: 'dpas' }, svg);
+    }
+    // where a value came from: an arc along the line that has room for arcs,
+    // else a short arrow
+    depPath(a, b) {
+      const G = this.TG, [ra, ca] = G.rc(a), [rb, cb] = G.rc(b), cs = G.cs, f = (v) => v.toFixed(1);
+      const pa = [G.cx(a), G.cy(a)], pb = [G.cx(b), G.cy(b)];
+      const rowArc = ra === rb && ca !== cb && (G.arc === 'up' || G.arc === 'down');
+      const colArc = ca === cb && ra !== rb && (G.arc === 'left' || G.arc === 'right');
+      if (rowArc || colArc) {
+        const sg = G.arc === 'up' || G.arc === 'left' ? -1 : 1, span = rowArc ? Math.abs(ca - cb) : Math.abs(ra - rb);
+        const h = Math.min(G.room - 6, 12 + span * 8);
+        if (rowArc) { const y = pa[1] + sg * (cs / 2 - 2); return `M${f(pa[0])} ${f(y)}Q${f((pa[0] + pb[0]) / 2)} ${f(y + sg * h * 2)} ${f(pb[0])} ${f(y)}`; }
+        const x = pa[0] + sg * (cs / 2 - 2);
+        return `M${f(x)} ${f(pa[1])}Q${f(x + sg * h * 2)} ${f((pa[1] + pb[1]) / 2)} ${f(x)} ${f(pb[1])}`;
+      }
+      const dx = pb[0] - pa[0], dy = pb[1] - pa[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      const e = (cs / 2) / Math.max(Math.abs(ux), Math.abs(uy)) * 0.6;
+      return `M${f(pa[0] + ux * e)} ${f(pa[1] + uy * e)}L${f(pb[0] - ux * e)} ${f(pb[1] - uy * e)}`;
+    }
+    renderTable(s) {
+      const G = this.TG;
+      s.cells.forEach((st, k) => {
+        this.tcEls[k].setAttribute('class', 'tc ' + st);
+        const t = s.ctext[k] === null || s.ctext[k] === undefined ? '' : String(s.ctext[k]);
+        if (this.tcTxt[k].textContent !== t) this.tcTxt[k].textContent = t;
+      });
+      const hr = new Set(s.hr || []), hc = new Set(s.hc || []);
+      (G.flip ? this.hcEls : this.hrEls).forEach((el, r) => el.setAttribute('class', 'tch' + (hr.has(r) ? ' hot' : '')));
+      (G.flip ? this.hrEls : this.hcEls).forEach((el, c) => el.setAttribute('class', 'tch' + (hc.has(c) ? ' hot' : '')));
+      this.gA.textContent = '';
+      (s.deps || []).forEach(([a, b, cls]) => {
+        const st = cls === 'alt' ? 'alt' : 'pick', d = this.depPath(a, b);
+        mk('path', { class: 'dpa-halo', d }, this.gA);
+        mk('path', { class: 'dpa ' + st, d, 'marker-end': `url(#dpa-${this.key}-${st})` }, this.gA);
+      });
+    }
+
     // ---------------- graphs
     buildSvg() {
       if (this.isGrid) { this.buildGrid(); return; }
+      if (this.isTable) { this.buildTable(); return; }
       const svg = this.svg, key = this.key, pick = this.cfg.source !== undefined;
       svg.textContent = '';
       const defs = mk('defs', {}, svg);
@@ -3281,7 +3537,7 @@ int findCheapestPrice(int n,
         mk('circle', { class: 'ring', r: R + 5 }, g);
         mk('circle', { class: 'srcring', r: R + 5 }, g);
         mk('circle', { class: 'dot', r: R }, g);
-        mk('text', { class: 'lb', y: 0.5 }, g).textContent = k;
+        mk('text', { class: 'lb', y: 0.5 }, g).textContent = this.base.labels ? this.base.labels[k] : k;
         const bg = mk('g', { class: 'bd', visibility: 'hidden' }, g);
         const br = mk('rect', { height: 18, rx: 3 }, bg);
         const bt = mk('text', {}, bg);
@@ -3319,13 +3575,22 @@ int findCheapestPrice(int n,
       const { pos, bends } = L, directed = !!this.base.directed;
       this.nEls.forEach((g, k) => g.setAttribute('transform', `translate(${pos[k][0].toFixed(1)} ${pos[k][1].toFixed(1)})`));
       this.g.edges.forEach((e, i) => {
-        const cv = curve(pos[e[0]], pos[e[1]], bends[i], R, directed ? R + 1.5 : R);
+        const cv = e[0] === e[1] ? this.loop(pos[e[0]], e[0]) : curve(pos[e[0]], pos[e[1]], bends[i], R, directed ? R + 1.5 : R);
         this.eEls[i].setAttribute('d', cv.d);
         if (this.wEls) this.wEls[i].g.setAttribute('transform', `translate(${cv.mid[0].toFixed(1)} ${cv.mid[1].toFixed(1)})`);
       });
       for (let k = 0; k < this.base.n; k++) this.placeBadge(k);
       this.placeLinks();
       this.placeFlow();
+    }
+
+    // an edge from a node to itself: a loop on the side given by base.ldir
+    loop(p, k) {
+      let [dx, dy] = DIR[(this.base.ldir && this.base.ldir[k]) || 'n'];
+      if (this.portrait) [dx, dy] = [dy, dx];
+      const th = Math.atan2(dy, dx), at = (a, r) => [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)];
+      const A = at(th - 0.55, R), B = at(th + 0.55, R + 1.5), C1 = at(th - 0.5, R * 3.3), C2 = at(th + 0.5, R * 3.3), f = (v) => v.toFixed(1);
+      return { d: `M${f(A[0])} ${f(A[1])}C${f(C1[0])} ${f(C1[1])} ${f(C2[0])} ${f(C2[1])} ${f(B[0])} ${f(B[1])}`, mid: at(th, R * 2.4) };
     }
 
     placeBadge(k) {
@@ -3373,7 +3638,7 @@ int findCheapestPrice(int n,
       }
       const [a, b, ei] = f, e = this.g.edges[ei];
       const bend = this.L.bends[ei] * (a === e[0] ? 1 : -1);
-      const cv = curve(this.L.pos[a], this.L.pos[b], bend, R, R + 2);
+      const cv = a === b ? this.loop(this.L.pos[a], a) : curve(this.L.pos[a], this.L.pos[b], bend, R, R + 2);
       for (const el of [this.flowBase, this.flowDots]) { el.setAttribute('d', cv.d); el.removeAttribute('visibility'); }
     }
 
@@ -3400,6 +3665,8 @@ int findCheapestPrice(int n,
 
       if (this.isGrid) {
         this.renderGrid(s);
+      } else if (this.isTable) {
+        this.renderTable(s);
       } else {
         const shape = s.layout + (s.order ? ':' + s.order.join(',') : '') + (s.layout === 'custom' && s.pos ? ':' + s.pos.map((p) => p.map(Math.round).join(',')).join(';') : '');
         this.setLinks(s.links);
@@ -3553,7 +3820,7 @@ int findCheapestPrice(int n,
       if (document.hidden) Object.values(players).forEach((p) => p.pause());
     });
     const k = location.hash.slice(1);
-    select(KEYS.includes(k) ? k : 'bfs');
+    select(KEYS.includes(k) ? k : KEYS[0]);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

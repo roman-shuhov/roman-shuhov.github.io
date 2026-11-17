@@ -349,9 +349,9 @@
     <div class="cards">
       <a class="card" href="/graphs/" rel="noopener">
         <h3>graphs</h3>
-        <span class="meta">bfs · dijkstra · a* · floyd · mst · bridges</span>
-        <p>Twelve graph algorithms, step by step. Watch each one run on a small graph while its queue, stack or
-          heap fills and drains and the matching line of C++ lights up — then copy code that compiles as-is.</p>
+        <span class="meta">bfs · dijkstra · a* · mst · bridges · fenwick</span>
+        <p>Twelve graph algorithms and a Fenwick tree, step by step. Watch each one run on a small example while its
+          queue, stack or heap fills and drains and the matching line of C++ lights up — then copy code that compiles as-is.</p>
         <span class="badge online">online</span>
       </a>
       <a class="card" href="/dp/" rel="noopener">
@@ -368,6 +368,14 @@
         <p>Tell a hard problem from its easy twin, then let the constraints pick the technique — bitmask DP,
           meet in the middle, DP over sums, pruning, approximation. A quiz, a growth chart, and C++ checked
           against brute force.</p>
+        <span class="badge online">online</span>
+      </a>
+      <a class="card" href="/batching/" rel="noopener">
+        <h3>batching</h3>
+        <span class="meta">system design · dynamic batching · backpressure</span>
+        <p>The inference batching question, simulated. Requests queue up and ride a GPU 100 at a time for 100 ms —
+          pick what closes a batch, add GPUs, push past capacity, crash one mid-batch, and watch p99, batch fill
+          and GPU time move.</p>
         <span class="badge online">online</span>
       </a>
     </div>
@@ -471,6 +479,7 @@
     <p class="row">graphs→ <a href="/graphs/">termit.dev/graphs</a></p>
     <p class="row">dp&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/dp/">termit.dev/dp</a></p>
     <p class="row">np&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/np/">termit.dev/np</a></p>
+    <p class="row">batch&nbsp;&nbsp;→ <a href="/batching/">termit.dev/batching</a></p>
   </section>
 
   <footer>
@@ -671,9 +680,10 @@ const COMMANDS = {
     addLine('  <span class="bright">probe</span>       take a packet apart, byte by byte');
     addLine('  <span class="bright">trace</span>       see what a capture was actually doing');
     addLine('  <span class="bright">tls</span>         learn how https works, from the maths up');
-    addLine('  <span class="bright">graphs</span>      twelve graph algorithms, step by step');
+    addLine('  <span class="bright">graphs</span>      graph algorithms and a fenwick tree, step by step');
     addLine('  <span class="bright">dp</span>          dynamic programming, one cell at a time');
     addLine('  <span class="bright">np</span>          hard problems, and what to do about them');
+    addLine('  <span class="bright">batch</span>       the batching system design, simulated');
     addLine('  <span class="bright">pnw</span>         light rail and ferries, live, with delays');
     addLine('  <span class="bright">pounce</span>      hand the tablet to a cat');
     addLine('  <span class="bright">steppe</span>      pikes, muskets and windmills');
@@ -690,7 +700,7 @@ const COMMANDS = {
     addLine('  <span class="dim">…and a few that aren\u2019t listed. rabbit holes exist.</span>');
   },
   ls() {
-    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">dp/</span>  <span class="bright">np/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
+    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">dp/</span>  <span class="bright">np/</span>  <span class="bright">batching/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
   },
   chart() {
     addLine('→ <a href="https://chart.termit.dev" rel="noopener">https://chart.termit.dev</a> <span class="dim">// sankey diagram studio</span>');
@@ -713,7 +723,8 @@ const COMMANDS = {
   async graphs(arg) {
     const tabs = { bfs: 'bfs', dfs: 'dfs', topo: 'topo', toposort: 'topo', kruskal: 'kruskal', mst: 'kruskal', prim: 'prim', dijkstra: 'dijkstra',
                    astar: 'astar', 'a*': 'astar', bellman: 'bellman', 'bellman-ford': 'bellman', floyd: 'floyd', 'floyd-warshall': 'floyd',
-                   dsu: 'dsu', 'union-find': 'dsu', uf: 'dsu', euler: 'euler', bridges: 'bridges', tarjan: 'bridges' };
+                   dsu: 'dsu', 'union-find': 'dsu', uf: 'dsu', euler: 'euler', bridges: 'bridges', tarjan: 'bridges',
+                   fenwick: 'fenwick', 'fenwick tree': 'fenwick', bit: 'fenwick' };
     const tab = tabs[(arg || '').trim().toLowerCase()];
     const url = '/graphs/' + (tab ? '#' + tab : '');
     await typeLine('<span class="dim">sorting the vertices…</span>', 22);
@@ -738,6 +749,15 @@ const COMMANDS = {
     const url = '/np/' + (part ? '#' + part : '');
     await typeLine('<span class="dim">reducing from 3-SAT…</span>', 22);
     addLine('→ <a href="' + url + '">termit.dev' + url + '</a> <span class="dim">// try n ≤ 20 first</span>');
+    setTimeout(() => { location.href = url; }, 1200);
+  },
+  async batch(arg) {
+    const scen = { none: 'one', full: 'full', wait: 'wait', greedy: 'greedy', shared: 'shared', per: 'per', overload: 'overload',
+                   backpressure: 'backpressure', zombies: 'zombies', timeout: 'zombies', bursts: 'bursts', crash: 'crash', poison: 'poison' };
+    const id = scen[(arg || '').trim().toLowerCase()];
+    const url = '/batching/' + (id ? '#' + id : '');
+    await typeLine('<span class="dim">waiting for 100, or 50 ms…</span>', 22);
+    addLine('→ <a href="' + url + '">termit.dev' + url + '</a> <span class="dim">// whichever comes first</span>');
     setTimeout(() => { location.href = url; }, 1200);
   },
   async pnw() {
@@ -873,6 +893,10 @@ const ALIASES = { 'll': 'ls', 'ls projects': 'ls', 'open chart': 'chart', 'diagr
                   'dsu': 'graphs dsu', 'union-find': 'graphs dsu', 'union find': 'graphs dsu', 'disjoint set': 'graphs dsu',
                   'euler': 'graphs euler', 'eulerian': 'graphs euler', 'hierholzer': 'graphs euler',
                   'bridges': 'graphs bridges', 'tarjan': 'graphs bridges', 'articulation points': 'graphs bridges',
+                  'fenwick': 'graphs fenwick', 'fenwick tree': 'graphs fenwick', 'bit': 'graphs fenwick', 'binary indexed tree': 'graphs fenwick',
+                  'prefix sums': 'graphs fenwick', 'range sum query': 'graphs fenwick',
+                  'batching': 'batch', './batching': 'batch', 'batcher': 'batch', 'dynamic batching': 'batch', 'inference': 'batch',
+                  'system design': 'batch', 'backpressure': 'batch backpressure', 'load shedding': 'batch zombies',
                   './np': 'np', 'p vs np': 'np', 'p=np': 'np', 'p = np': 'np', 'p != np': 'np', 'np-hard': 'np', 'np hard': 'np',
                   'np-complete': 'np', 'np complete': 'np', 'nphard': 'np', 'reduction': 'np',
                   'tsp': 'np tsp', 'salesman': 'np tsp', 'bitmask': 'np bitmask', 'bitmask dp': 'np bitmask', 'held-karp': 'np tsp',

@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BATCHING — dynamic batching, simulated · termit.dev</title>
+<meta name="description" content="The inference batching system design question, simulated: callers send one 300-character request, a GPU runs up to 100 in 100 ms. Play with batching policies, GPUs, routing, overload and failures, and watch latency, batch fill and GPU time move.">
+<meta property="og:title" content="BATCHING — dynamic batching, simulated · termit.dev">
+<meta property="og:description" content="Design the layer between single requests and a GPU that runs 100 at a time: an interactive simulator with policies, load sweeps and a C++ batcher.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050805'/%3E%3Cg fill='%2300ff41'%3E%3Crect x='4' y='6' width='5' height='5'/%3E%3Crect x='4' y='13' width='5' height='5'/%3E%3Crect x='4' y='20' width='5' height='5'/%3E%3C/g%3E%3Cpath d='M12 16h6' stroke='%231e9e5c' stroke-width='2'/%3E%3Crect x='19' y='6' width='9' height='19' fill='none' stroke='%23ffb000' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;0,800;1,400&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #050805;
+  --panel: #0a120c;
+  --panel-2: #071009;
+  --line: #103d22;
+  --green: #00ff41;
+  --bright: #b4ffcd;
+  --dim: #1e9e5c;
+  --faint: #0f5c33;
+  --amber: #ffb000;
+  --red: #ff5c5c;
+  --cyan: #3ee8ff;
+  --pink: #ff7ab8;
+  --text: #a3e4b8;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* chart roles: categorical slots 1-5 and status, validated on this surface (#050805, dark) */
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+  --good: #0ca30c; --critical: #d03b3b;
+  --grid: #12281a; --axis: #1d4a2d; --muted: #6f9a7f;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 54px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.7 var(--mono); min-height: 100vh; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+::selection { background: var(--green); color: #031007; }
+a { color: var(--green); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--green); }
+:focus-visible { outline: 1px solid var(--green); outline-offset: 2px; }
+button, select, input { font: inherit; }
+code, .k { color: var(--bright); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.scanlines {
+  position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,.16) 3px);
+  mix-blend-mode: multiply;
+}
+
+/* ---------- header ---------- */
+.top { border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.top-in { max-width: 1240px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.logo { font-weight: 800; font-size: 16px; color: var(--bright); letter-spacing: .1em; text-decoration: none; }
+.logo small { color: var(--dim); font-weight: 400; font-size: 11px; letter-spacing: 0; margin-left: 8px; }
+.top .sp { flex: 1; }
+.back { color: var(--dim); font-size: 12px; text-decoration: none; }
+.back:hover { color: var(--green); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+.intro { padding: 30px 0 22px; }
+.intro h1 { margin: 0 0 10px; font-size: clamp(24px, 4.2vw, 34px); line-height: 1.2; font-weight: 800; color: var(--bright); letter-spacing: .01em; }
+.intro h1 .cur { display: inline-block; width: .55em; height: 1em; background: var(--green); vertical-align: -0.12em; margin-left: .15em; animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.intro p { margin: 0 0 10px; max-width: 80ch; }
+
+/* ---------- section nav ---------- */
+.jump { position: sticky; top: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.jump .wrap { display: flex; overflow-x: auto; scrollbar-width: none; }
+.jump .wrap::-webkit-scrollbar { display: none; }
+.jump a { flex: none; padding: 9px 14px 8px; color: var(--text); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.jump a:hover { color: var(--bright); }
+.jump a.on { color: var(--green); box-shadow: inset 0 -2px 0 var(--green); background: var(--panel-2); }
+
+section.sec { padding: 6px 0 18px; }
+.ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 26px 0 8px; }
+.ph h2 { margin: 0; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.25; font-weight: 800; color: var(--bright); }
+.cx { color: var(--dim); font-size: 12px; }
+.cx b { color: var(--amber); font-weight: 700; }
+.lede { margin: 0 0 16px; max-width: 82ch; font-size: 14.5px; }
+
+/* ---------- the question ---------- */
+.prompt { border: 1px solid var(--line); border-left: 3px solid var(--amber); background: var(--panel-2); padding: 12px 16px; margin: 0 0 18px; max-width: 86ch; }
+.prompt p { margin: 0 0 6px; }
+.prompt p:last-child { margin: 0; }
+.prompt .src { color: var(--dim); font-size: 12px; }
+.givens { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 22px; }
+.giv { border: 1px solid var(--line); background: var(--panel-2); padding: 10px 14px 11px; min-width: 0; }
+.giv .v { display: block; font-size: 22px; font-weight: 800; color: var(--bright); line-height: 1.25; }
+.giv .l { display: block; font-size: 12px; color: var(--dim); }
+.giv .m { display: block; font-size: 12px; color: var(--text); margin-top: 4px; }
+
+/* ---------- the lab ---------- */
+.scen { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.sc { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--text); padding: 3px 10px 4px; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.sc b { color: var(--dim); font-weight: 700; margin-right: 6px; }
+.sc:hover { border-color: var(--dim); color: var(--bright); }
+.sc[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
+.sc[aria-pressed=true] b { color: var(--green); }
+.lab { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+.stage { border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.say { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--bright); font-size: 13.5px; line-height: 1.6; min-height: 5.6em; }
+.say::before { content: '> '; color: var(--green); }
+.say .live { display: block; color: var(--text); margin-top: 4px; font-size: 12.5px; }
+.say .live::before { content: '$ '; color: var(--dim); }
+.cvwrap { position: relative; background: var(--bg); }
+#cv { display: block; width: 100%; touch-action: manipulation; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.btn { appearance: none; display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 9px; background: var(--panel); border: 1px solid var(--line); color: var(--bright); cursor: pointer; font-size: 12px; white-space: nowrap; }
+.btn svg { width: 15px; height: 15px; fill: currentColor; }
+.btn:hover:not(:disabled) { border-color: var(--dim); }
+.btn:disabled { color: var(--faint); cursor: default; }
+.btn.play { width: 46px; border-color: var(--green); color: var(--green); }
+.btn.warn { color: var(--amber); }
+.btn.bad { color: #ff8f8f; }
+.clock { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; margin-left: auto; }
+.clock b { color: var(--text); font-weight: 400; }
+.legend { list-style: none; margin: 0; padding: 7px 12px 9px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 11.5px; color: var(--dim); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 9px; height: 9px; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.tile { padding: 8px 12px 9px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.tile:nth-child(5n) { border-right: 0; }
+.tile .l { display: block; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v { display: block; font-size: 19px; font-weight: 800; color: var(--bright); line-height: 1.3; white-space: nowrap; }
+.tile .s { display: block; font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .ok { color: var(--good); }
+.tile .no { color: #ff8f8f; }
+
+/* charts */
+.charts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+.chart { position: relative; padding: 8px 10px 6px; border-right: 1px solid var(--line); min-width: 0; }
+.chart:last-child { border-right: 0; }
+.chart h4 { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--text); }
+.chart h4 span { color: var(--dim); font-weight: 400; }
+.chart canvas { display: block; width: 100%; height: 150px; }
+.chart .key { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.chart .key span { display: inline-flex; align-items: center; gap: 5px; }
+.chart .key i { display: inline-block; width: 12px; height: 2px; }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: #020402; border: 1px solid var(--axis); padding: 5px 8px; font-size: 11.5px; line-height: 1.5; color: var(--text); white-space: nowrap; display: none; }
+.tip b { color: #f0efec; font-weight: 700; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.tip .r i { display: inline-block; width: 10px; height: 2px; }
+
+/* controls */
+.panel { border: 1px solid var(--line); background: var(--panel-2); font-size: 12.5px; }
+.grp { border-bottom: 1px solid var(--line); }
+.grp:last-child { border-bottom: 0; }
+.grp > summary { list-style: none; cursor: pointer; padding: 8px 12px; color: var(--green); font-weight: 700; font-size: 12.5px; display: flex; align-items: baseline; gap: 8px; }
+.grp > summary::-webkit-details-marker { display: none; }
+.grp > summary::before { content: '▸'; color: var(--faint); font-size: 11px; width: 10px; }
+.grp[open] > summary::before { content: '▾'; }
+.grp > summary span { color: var(--dim); font-weight: 400; font-size: 11.5px; margin-left: auto; text-align: right; }
+.gb { padding: 0 12px 11px; display: grid; gap: 9px; }
+.row { display: grid; gap: 4px; }
+.row > .lbl { color: var(--dim); font-size: 11.5px; display: flex; justify-content: space-between; gap: 8px; }
+.row > .lbl b { color: var(--bright); font-weight: 700; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.tbtn { appearance: none; background: var(--panel); border: 1px solid var(--line); color: var(--bright); padding: 3px 8px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.tbtn:hover:not(:disabled) { border-color: var(--dim); }
+.tbtn:disabled { color: var(--faint); cursor: default; }
+.seg .tbtn[aria-pressed=true] { border-color: var(--green); color: var(--green); background: #072b14; }
+.seg .tbtn i { display: inline-block; width: 9px; height: 2px; vertical-align: middle; margin-right: 5px; }
+input[type=range] { width: 100%; accent-color: var(--green); margin: 0; }
+.chk { display: flex; gap: 8px; align-items: flex-start; color: var(--text); cursor: pointer; }
+.chk input { accent-color: var(--green); margin: 3px 0 0; }
+.num { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+.num input { width: 5.4em; background: var(--bg); border: 1px solid var(--line); color: var(--bright); font-size: 12px; padding: 2px 6px; }
+.num input:focus { outline: 1px solid var(--green); outline-offset: 0; border-color: var(--green); }
+.nums { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.note { color: var(--dim); font-size: 11.5px; margin: 0; }
+[hidden] { display: none !important; }
+
+/* ---------- sweep ---------- */
+.sweep { border: 1px solid var(--line); background: var(--panel-2); }
+.sw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+.sw-tools .sp { flex: 1; }
+.sw-status { color: var(--text); }
+.sw-body { position: relative; padding: 8px 6px 4px; }
+#swsvg { display: block; width: 100%; height: auto; }
+#swsvg text { font-family: var(--mono); }
+.sw-key { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 4px 12px 10px; font-size: 12px; color: var(--text); }
+.sw-key span { display: inline-flex; align-items: center; gap: 7px; }
+.sw-key i { display: inline-block; width: 16px; height: 2px; }
+.sw-key .cur { color: #f0efec; font-weight: 700; }
+.sw-table { overflow-x: auto; padding: 0 12px 12px; }
+.sw-table table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sw-table th, .sw-table td { padding: 3px 10px 3px 0; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sw-table th { color: var(--dim); font-weight: 400; }
+.sw-table td:first-child, .sw-table th:first-child { text-align: left; color: var(--text); }
+.sw-read { padding: 2px 12px 12px; margin: 0; color: var(--text); font-size: 13px; max-width: 90ch; }
+
+/* ---------- article ---------- */
+.art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 48px; margin-top: 10px; }
+.art section { min-width: 0; margin-bottom: 18px; }
+.art .wide { grid-column: 1 / -1; }
+.art h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.art h3::before { content: '== '; color: var(--faint); }
+.art h3::after { content: ' =='; color: var(--faint); }
+.art p { margin: 0 0 12px; max-width: 76ch; }
+.art ol { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+.art ol li { counter-increment: s; position: relative; padding-left: 2.6em; margin: 0 0 11px; max-width: 74ch; }
+.art ol li::before { content: counter(s); position: absolute; left: 0; top: .1em; width: 1.75em; height: 1.75em; border: 1.5px solid var(--green); border-radius: 50%; text-align: center; line-height: 1.6em; font-size: 12px; font-weight: 700; color: var(--green); }
+.art ul { list-style: none; margin: 0; padding: 0; }
+.art ul li { position: relative; padding-left: 1.5em; margin: 0 0 9px; max-width: 76ch; }
+.art ul li::before { content: '›'; position: absolute; left: .2em; color: var(--green); font-weight: 700; }
+.compare { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.compare th, .compare td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; text-align: left; vertical-align: top; }
+.compare th { color: var(--dim); font-weight: 400; }
+.compare td:first-child { color: var(--bright); white-space: nowrap; }
+.compare .sw { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.budget { display: flex; height: 26px; margin: 6px 0 4px; max-width: 640px; gap: 2px; }
+.budget span { display: flex; align-items: center; padding: 0 6px; font-size: 11px; color: #04140a; font-weight: 700; white-space: nowrap; overflow: hidden; border-radius: 4px; min-width: 0; }
+.budget-l { display: flex; justify-content: space-between; max-width: 640px; font-size: 11px; color: var(--muted); }
+.budget-key { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0; margin: 4px 0 12px; font-size: 11.5px; color: var(--text); }
+.budget-key li { display: inline-flex; align-items: center; gap: 6px; padding: 0 !important; margin: 0 !important; }
+.budget-key li::before { content: none !important; }
+.budget-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.recipe { margin: 0; display: grid; grid-template-columns: 7.2em minmax(0, 1fr); gap: 7px 12px; max-width: 76ch; }
+.recipe dt { color: var(--amber); font-size: 12px; padding-top: 2px; }
+.recipe dd { margin: 0; }
+
+/* ---------- code ---------- */
+.snip { border: 1px solid var(--line); background: var(--panel-2); min-width: 0; }
+.code-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.code-bar .sp { flex: 1; }
+.fname { color: var(--bright); font-weight: 700; }
+.fname::before { content: '● '; color: var(--faint); }
+.cbtn { appearance: none; background: none; border: 1px solid var(--line); color: var(--dim); font-size: 11.5px; padding: 2px 9px; cursor: pointer; }
+.cbtn:hover { color: var(--green); border-color: var(--dim); }
+.code-body { position: relative; overflow: auto; max-height: 720px; padding: 8px 0; background: #030603; font-size: 12.5px; line-height: 1.62; scrollbar-color: var(--faint) transparent; }
+.cl { display: flex; width: max-content; min-width: 100%; padding-right: 16px; }
+.cl .no { flex: none; width: 3.4em; padding-right: 1.1em; text-align: right; color: #1b4d2e; user-select: none; -webkit-user-select: none; }
+.cl .tx { white-space: pre; color: #93d3a9; }
+.t-kw { color: var(--green); }
+.t-ty { color: #5fe3ff; }
+.t-st, .t-nu { color: var(--amber); }
+.t-cm { color: var(--dim); font-style: italic; }
+.t-pp { color: #c69cff; }
+.t-fn { color: var(--bright); }
+.code-run { border-top: 1px solid var(--line); padding: 8px 14px 10px; font-size: 12px; }
+.cmd { color: var(--dim); }
+.cmd b { color: var(--green); }
+.out { margin: 4px 0 0; color: var(--bright); white-space: pre-wrap; font: inherit; line-height: 1.55; }
+
+/* ---------- reference ---------- */
+.ref { border-top: 1px solid var(--line); margin-top: 26px; padding: 28px 0 10px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px 48px; }
+.ref h2 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--green); letter-spacing: .02em; }
+.ref h2::before { content: '== '; color: var(--faint); }
+.ref h2::after { content: ' =='; color: var(--faint); }
+.cheat { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cheat th, .cheat td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.cheat th { color: var(--dim); font-weight: 400; font-size: 12px; }
+.cheat td:nth-child(2) { color: var(--bright); }
+.words { margin: 0; }
+.words dt { color: var(--bright); font-weight: 700; margin-top: 10px; }
+.words dt:first-child { margin-top: 0; }
+.words dd { margin: 2px 0 0; }
+footer { border-top: 1px solid var(--line); margin-top: 30px; }
+footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
+
+@media (max-width: 1080px) {
+  .lab { grid-template-columns: minmax(0, 1fr); }
+  .charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .charts .chart:nth-child(2) { border-right: 0; }
+  .charts .chart:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+  .art, .ref { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .givens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile:nth-child(5n) { border-right: 1px solid var(--line); }
+  .tile:nth-child(2n) { border-right: 0; }
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .chart { border-right: 0; border-top: 1px solid var(--line); }
+  .chart:first-child { border-top: 0; }
+  .charts .chart:last-child { grid-column: auto; }
+}
+@media (max-width: 560px) {
+  body { font-size: 13.5px; }
+  .wrap, .top-in { padding-left: 14px; padding-right: 14px; }
+  .say { min-height: 7.4em; }
+  .giv .v { font-size: 19px; }
+  .recipe { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .recipe dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro h1 .cur { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="./">BATCHING<small>// dynamic batching, simulated</small></a>
+    <span class="sp"></span>
+    <a class="back" href="/graphs/">graphs</a>
+    <a class="back" href="/dp/">dp</a>
+    <a class="back" href="/np/">p vs np</a>
+    <a class="back" href="/">← termit.dev</a>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+  <section class="intro">
+    <h1>Batching, simulated<span class="cur" aria-hidden="true"></span></h1>
+    <p>The system design question candidates most often report from Anthropic: callers send one request at a time and wait for its answer, while the model would much rather take them a hundred at a time. Here the givens are fixed — up to 100 requests per batch, 100&nbsp;ms per batch however many it holds, about 300 characters per request — and everything else is a knob. Pick a batching policy, add GPUs, push the load past capacity, crash a GPU mid-batch, slip in a request that breaks every batch it joins, and watch latency, batch fill and GPU time respond.</p>
+    <p>For the algorithm rounds there are <a href="/graphs/">graphs</a>, <a href="/dp/">dynamic programming</a> and <a href="/np/">P vs NP</a>.</p>
+  </section>
+</div>
+
+<nav class="jump" aria-label="Sections">
+  <div class="wrap">
+    <a href="#question">the question</a><a href="#lab">the lab</a><a href="#sweep">load sweep</a><a href="#design">the design</a><a href="#code">c++</a><a href="#cheat">cheat sheet</a>
+  </div>
+</nav>
+
+<div class="wrap">
+<noscript><p class="lede" style="margin-top:20px">The simulator needs JavaScript; the write-up below works without it.</p></noscript>
+
+<!-- ======================================================= QUESTION -->
+<section class="sec" id="question">
+  <div class="ph"><h2>The question</h2><span class="cx">one model · <b>100&nbsp;ms</b> per batch · callers that wait</span></div>
+  <div class="prompt">
+    <p>Design a service that serves inference requests for a model. Each caller sends one request and waits for the answer to that request. The service groups pending requests into batches and runs each batch through the model, which finishes a batch in 100&nbsp;ms. Cover the path from caller to model and back, what closes a batch, scaling, overload and failures.</p>
+    <p class="src">As candidates report it (<a href="https://www.tryexponent.com/blog/anthropic-system-design-interview" rel="noopener">Exponent</a>, <a href="https://prachub.com/interview-questions/design-a-batched-llm-inference-service-assuming-each-batch-takes-100-ms" rel="noopener">PracHub</a>). The 100&nbsp;ms is often the only number given; the cap of 100 per batch and the ~300-character requests are this page's assumptions. In the room, ask for them or state your own.</p>
+  </div>
+  <div class="givens">
+    <div class="giv"><span class="l">the givens</span><span class="v">100 per 100&nbsp;ms</span><span class="m">a batch takes 100&nbsp;ms whether it carries 1 request or 100</span></div>
+    <div class="giv"><span class="l">one GPU, every batch full</span><span class="v">1,000&nbsp;/s</span><span class="m">10&nbsp;/s without batching — batching is a 100× lever</span></div>
+    <div class="giv"><span class="l">one full batch of input</span><span class="v">30&nbsp;KB</span><span class="m">100 × ~300 B, ~7,500 tokens; 1,000&nbsp;/s is only 2.4 Mbit/s</span></div>
+    <div class="giv"><span class="l">GPU time per 1,000 answers</span><span class="v">≥ 1 GPU·s</span><span class="m">100 GPU·s with no batching: every empty slot is paid for</span></div>
+  </div>
+</section>
+
+<!-- ======================================================= LAB -->
+<section class="sec" id="lab">
+  <div class="ph"><h2>The lab</h2><span class="cx">discrete-event simulation · <b>100</b> per batch · <b>100&nbsp;ms</b> per batch · slowed down so you can watch</span></div>
+  <p class="lede">Each square is a request. Requests queue in the middle, leave together when the policy says so, ride a GPU for 100&nbsp;ms and fly back to their callers. Time is simulated exactly and only <i>shown</i> slowed down, so the numbers under the picture are what the design really does. Start with a scenario, then change anything.</p>
+  <div class="scen" id="scen" role="group" aria-label="Scenarios"></div>
+  <div class="lab">
+    <div class="stage">
+      <p class="say" id="say" aria-live="polite"></p>
+      <div class="cvwrap" tabindex="0" aria-label="The pipeline. Space pauses and plays."><canvas id="cv" role="img" aria-label="Animated batching pipeline: callers, queue, GPUs, answers"></canvas></div>
+      <div class="ctrl">
+        <button class="btn" type="button" id="b-reset" title="Start over with these settings" aria-label="Start over"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.6v14H5zM19 5v14L8.6 12z"/></svg></button>
+        <button class="btn play" type="button" id="b-play" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button>
+        <span class="seg" role="group" aria-label="Speed" id="speed"></span>
+        <button class="btn" type="button" id="b-burst" title="500 requests arrive at once">+500</button>
+        <button class="btn warn" type="button" id="b-poison" title="One request that makes any batch it is in fail">poison</button>
+        <button class="btn bad" type="button" id="b-crash" title="Kill a GPU mid-batch; it restarts in 3 s">crash a GPU</button>
+        <span class="clock" id="clock">t = <b>0.0&nbsp;s</b></span>
+      </div>
+      <ul class="legend" aria-label="What the colors mean">
+        <li><i style="background:#00ff41"></i>next batch</li>
+        <li><i style="background:#1e9e5c"></i>behind it</li>
+        <li><i style="background:#ffb000"></i>will miss the target</li>
+        <li><i style="background:#ff5c5c"></i>caller gave up</li>
+        <li><i style="background:#3ee8ff"></i>retried</li>
+        <li><i style="background:#ff7ab8"></i>poison</li>
+        <li><i style="background:#b4ffcd"></i>on a GPU</li>
+      </ul>
+      <div class="tiles" id="tiles" aria-label="Live numbers over the last few seconds of simulated time"></div>
+      <div class="charts">
+        <div class="chart" id="ch-lat"><h4>latency of each batch <span>· last 20&nbsp;s</span></h4><canvas aria-label="Latency of each batch over the last 20 seconds"></canvas><div class="key"><span><i style="background:var(--good)"></i>✓ all within target</span><span><i style="background:var(--critical)"></i>✕ some over</span><span><i style="background:var(--muted)"></i>target</span></div><div class="tip"></div></div>
+        <div class="chart" id="ch-q"><h4>queued requests <span>· last 20&nbsp;s</span></h4><canvas aria-label="Queued requests over the last 20 seconds"></canvas><div class="key"><span><i style="background:var(--s1)"></i>waiting</span><span><i style="background:var(--muted)"></i>queue limit</span></div><div class="tip"></div></div>
+        <div class="chart" id="ch-h"><h4>batch sizes <span>· last 200 batches</span></h4><canvas aria-label="Histogram of the sizes of the last 200 batches"></canvas><div class="tip"></div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel">
+      <details class="grp" open>
+        <summary>batching <span id="sum-pol"></span></summary>
+        <div class="gb">
+          <div class="row"><span class="lbl">what closes a batch</span>
+            <div class="seg" data-k="policy">
+              <button class="tbtn" type="button" data-v="none"><i style="background:var(--s1)"></i>no batching</button>
+              <button class="tbtn" type="button" data-v="full"><i style="background:var(--s2)"></i>wait for 100</button>
+              <button class="tbtn" type="button" data-v="wait"><i style="background:var(--s3)"></i>100 or W ms</button>
+              <button class="tbtn" type="button" data-v="greedy"><i style="background:var(--s4)"></i>when a GPU frees</button>
+              <button class="tbtn" type="button" data-v="timer"><i style="background:var(--s5)"></i>every T ms</button>
+            </div>
+          </div>
+          <div class="row" data-show="policy=wait"><span class="lbl">W, the longest the oldest waits <b id="o-W"></b></span><input type="range" data-k="W" min="0" max="400" step="5" aria-label="Maximum wait W in milliseconds"></div>
+          <div class="row" data-show="policy=timer"><span class="lbl">T, the flush interval <b id="o-T"></b></span><input type="range" data-k="T" min="10" max="400" step="5" aria-label="Flush interval T in milliseconds"></div>
+          <p class="note" id="pol-note"></p>
+        </div>
+      </details>
+      <details class="grp" open>
+        <summary>traffic <span id="sum-traf"></span></summary>
+        <div class="gb">
+          <div class="row"><span class="lbl">arrivals <b id="o-rate"></b></span><input type="range" id="rate" min="0" max="1000" step="1" aria-label="Requests per second"></div>
+          <div class="row"><span class="lbl">shape</span>
+            <div class="seg" data-k="pattern">
+              <button class="tbtn" type="button" data-v="steady">steady</button>
+              <button class="tbtn" type="button" data-v="bursty">bursts</button>
+              <button class="tbtn" type="button" data-v="wave">daily wave</button>
+              <button class="tbtn" type="button" data-v="spike">spike</button>
+            </div>
+          </div>
+          <p class="note" id="traf-note"></p>
+        </div>
+      </details>
+      <details class="grp" open>
+        <summary>GPUs &amp; queues <span id="sum-gpu"></span></summary>
+        <div class="gb">
+          <div class="row"><span class="lbl">GPUs <b id="o-K"></b></span><input type="range" data-k="K" min="1" max="16" step="1" aria-label="Number of GPUs"></div>
+          <div class="row"><span class="lbl">where requests wait</span>
+            <div class="seg" data-k="topo">
+              <button class="tbtn" type="button" data-v="shared">one shared queue</button>
+              <button class="tbtn" type="button" data-v="per">a queue per GPU</button>
+            </div>
+          </div>
+          <div class="row" data-show="topo=per"><span class="lbl">load balancer</span>
+            <div class="seg" data-k="route">
+              <button class="tbtn" type="button" data-v="rr">round robin</button>
+              <button class="tbtn" type="button" data-v="random">random</button>
+              <button class="tbtn" type="button" data-v="jsq">least loaded</button>
+              <button class="tbtn" type="button" data-v="p2c">best of two</button>
+            </div>
+          </div>
+        </div>
+      </details>
+      <details class="grp" open data-fold>
+        <summary>overload <span id="sum-over"></span></summary>
+        <div class="gb">
+          <div class="row"><span class="lbl">queue limit (then refuse: 429)</span>
+            <div class="seg" data-k="qcap">
+              <button class="tbtn" type="button" data-v="Infinity">none</button>
+              <button class="tbtn" type="button" data-v="200">200</button>
+              <button class="tbtn" type="button" data-v="1000">1,000</button>
+              <button class="tbtn" type="button" data-v="5000">5,000</button>
+            </div>
+          </div>
+          <div class="row"><span class="lbl">callers give up after</span>
+            <div class="seg" data-k="timeout">
+              <button class="tbtn" type="button" data-v="Infinity">never</button>
+              <button class="tbtn" type="button" data-v="500">500&nbsp;ms</button>
+              <button class="tbtn" type="button" data-v="1000">1&nbsp;s</button>
+              <button class="tbtn" type="button" data-v="2000">2&nbsp;s</button>
+            </div>
+          </div>
+          <label class="chk"><input type="checkbox" data-k="shed"><span>skip requests whose caller will have given up before a batch could finish</span></label>
+        </div>
+      </details>
+      <details class="grp" open data-fold>
+        <summary>failures <span id="sum-fail"></span></summary>
+        <div class="gb">
+          <div class="row"><span class="lbl">batches that fail at random</span>
+            <div class="seg" data-k="fail">
+              <button class="tbtn" type="button" data-v="0">none</button>
+              <button class="tbtn" type="button" data-v="0.01">1%</button>
+              <button class="tbtn" type="button" data-v="0.05">5%</button>
+              <button class="tbtn" type="button" data-v="0.2">20%</button>
+            </div>
+          </div>
+          <div class="row"><span class="lbl">when a batch fails</span>
+            <div class="seg" data-k="iso">
+              <button class="tbtn" type="button" data-v="retry">retry all of it</button>
+              <button class="tbtn" type="button" data-v="bisect">split it in half</button>
+            </div>
+          </div>
+          <p class="note">Each request gets 3 attempts. Use <b>poison</b> and <b>crash a GPU</b> under the picture.</p>
+        </div>
+      </details>
+      <details class="grp" open data-fold>
+        <summary>the givens <span id="sum-giv"></span></summary>
+        <div class="gb">
+          <div class="nums">
+            <label class="num">batch cap <input type="number" data-k="B" min="1" max="200" step="1"></label>
+            <label class="num">batch time <input type="number" data-k="svc" min="10" max="2000" step="10"> ms</label>
+            <label class="num">request <input type="number" data-k="bytes" min="1" max="100000" step="10"> chars</label>
+            <label class="num">target p99 <input type="number" data-k="slo" min="10" max="60000" step="10"> ms</label>
+          </div>
+          <div class="row"><span class="lbl">batch time varies</span>
+            <div class="seg" data-k="jitter">
+              <button class="tbtn" type="button" data-v="0">exactly</button>
+              <button class="tbtn" type="button" data-v="0.1">±10%</button>
+              <button class="tbtn" type="button" data-v="0.3">±30%</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= SWEEP -->
+<section class="sec" id="sweep">
+  <div class="ph"><h2>Latency against load</h2><span class="cx">5 policies · 16 loads · 12&nbsp;s simulated each</span></div>
+  <p class="lede">A run of the lab is one point. This runs every policy at 16 loads, from a trickle to 120% of capacity (GPUs × 100 per 100&nbsp;ms), with the GPUs, queues, limits and failures set above, and plots what each one buys. It takes a second or two.</p>
+  <div class="sweep">
+    <div class="sw-tools">
+      <span class="seg" role="group" aria-label="What to plot" id="sw-metric"></span>
+      <span class="sp"></span>
+      <span class="sw-status" id="sw-status" aria-live="polite"></span>
+      <button class="tbtn" type="button" id="sw-run">run</button>
+      <button class="tbtn" type="button" id="sw-tab" aria-pressed="false">table</button>
+    </div>
+    <div class="sw-body">
+      <svg id="swsvg" viewBox="0 0 900 340" role="img" aria-label="Load sweep chart"></svg>
+      <div class="tip" id="sw-tip"></div>
+    </div>
+    <div class="sw-key" id="sw-key"></div>
+    <div class="sw-table" id="sw-tablebox" hidden></div>
+    <p class="sw-read" id="sw-read"></p>
+  </div>
+</section>
+
+<!-- ======================================================= DESIGN -->
+<section class="sec" id="design">
+  <div class="ph"><h2>The design</h2><span class="cx">what to say, in roughly the order to say it</span></div>
+  <div class="art">
+    <div>
+      <section><h3>before you draw anything</h3><ul>
+        <li>Is 100&nbsp;ms model compute only, or end to end? (Time to first token, or the full answer?)</li>
+        <li>Is there a cap on batch size, and does 100&nbsp;ms hold up to the cap — for long prompts too?</li>
+        <li>One model, or several that cannot share a batch?</li>
+        <li>Requests per second at peak, not on average, and the latency target: p50 or p99?</li>
+        <li>Do callers hold a connection and wait (synchronous), and with what timeout? Is the answer streamed?</li>
+        <li>Does order matter? Tenants who must not starve each other? Requests that are safe to retry?</li>
+      </ul></section>
+      <section><h3>the numbers</h3>
+        <dl class="recipe">
+          <dt>per GPU</dt><dd>100 per 100&nbsp;ms = <b class="k">1,000&nbsp;/s</b> — only with every batch full. A batch of 10 costs the same 100&nbsp;ms, so it caps you at 100&nbsp;/s.</dd>
+          <dt>fleet</dt><dd>GPUs = peak ÷ (1,000 × target utilization). <span id="calc"></span></dd>
+          <dt>bytes</dt><dd>300 B × 1,000&nbsp;/s = 300 KB/s per GPU: the network is never the problem. Queue memory is tiny too — 100,000 waiting requests is 30&nbsp;MB.</dd>
+          <dt>tokens</dt><dd>~4 characters per token: ~75 per request, ~7,500 per full batch — the number to ask about if prompts vary.</dd>
+          <dt>Little's law</dt><dd>requests in the system = arrival rate × time each spends. At 1,000&nbsp;/s and 150&nbsp;ms, 150 are in flight or waiting at any moment.</dd>
+        </dl>
+      </section>
+      <section><h3>the latency budget</h3>
+        <p>Split the target before choosing anything. With a p99 of 300&nbsp;ms:</p>
+        <div class="budget" role="img" aria-label="300 ms budget: network in 10, waiting 80, batch forming 50, model 100, safety 50, network out 10">
+          <span style="flex:10;background:#6f9a7f;color:#0b0b0b">net</span><span style="flex:80;background:var(--s4);color:#0b0b0b">queueing 80</span><span style="flex:50;background:var(--s3);color:#fff">forming ≤ W</span><span style="flex:100;background:var(--s1);color:#fff">model 100</span><span style="flex:50;background:#2c4a36;color:var(--text)">margin 50</span><span style="flex:10;background:#6f9a7f;color:#0b0b0b">net</span>
+        </div>
+        <div class="budget-l"><span>0</span><span>100</span><span>200</span><span>300&nbsp;ms</span></div>
+        <ul class="budget-key"><li><i style="background:#6f9a7f"></i>network, each way ~10</li><li><i style="background:var(--s4)"></i>queueing for a GPU</li><li><i style="background:var(--s3)"></i>batch forming, ≤ W</li><li><i style="background:var(--s1)"></i>model 100</li><li><i style="background:#2c4a36"></i>margin</li></ul>
+        <p>The model's 100&nbsp;ms is fixed. Network both ways is ~10–20&nbsp;ms in one region. What is left is for waiting: for a batch to form (at most W) and for a free GPU (queueing). That is where W comes from — and why the target must be p99, not average, under bursts.</p>
+      </section>
+      <section><h3>what closes a batch</h3>
+        <table class="compare">
+          <tr><th>policy</th><th>low load</th><th>high load</th></tr>
+          <tr><td><i class="sw" style="background:var(--s1)"></i>no batching</td><td>100&nbsp;ms</td><td>collapses past 10&nbsp;/s per GPU</td></tr>
+          <tr><td><i class="sw" style="background:var(--s2)"></i>wait for 100</td><td>waits 99 ÷ rate — at 3&nbsp;/s, half a minute</td><td>full batches, best GPU time</td></tr>
+          <tr><td><i class="sw" style="background:var(--s3)"></i>100 or W ms</td><td>waits ≤ W</td><td>fills before W fires; the standard answer</td></tr>
+          <tr><td><i class="sw" style="background:var(--s4)"></i>when a GPU frees</td><td>lowest latency</td><td>part-full batches hold GPUs for the full 100&nbsp;ms; tails grow on several GPUs</td></tr>
+          <tr><td><i class="sw" style="background:var(--s5)"></i>every T ms</td><td>waits ≤ T</td><td>ignores full batches and idle GPUs; T = 30&nbsp;ms caps a GPU at 833&nbsp;/s</td></tr>
+        </table>
+        <p style="margin-top:12px">Launch at <b class="k">100 or when the oldest has waited W</b> — what TensorFlow Serving calls <code>max_batch_size</code> and <code>batch_timeout_micros</code>, and Triton <code>max_queue_delay_microseconds</code>. Pick W from the budget. On a fleet you own, W near 0 is free latency at low load; where GPU time is billed, or at high load on several GPUs, a W of tens of ms fills batches and lowers both cost and tail latency (lab scenarios 4 and 5).</p>
+      </section>
+      <section><h3>form the batch when a GPU is free</h3>
+        <p>Don't seal a batch and then queue it behind a busy GPU: everything that arrives while it waits should ride along. Let GPUs <i>pull</i> — a free GPU asks for work, and the batcher hands it up to 100 of the oldest requests right then. Under load this makes batches fill themselves: the queue that builds during one 100&nbsp;ms batch is the next batch. The C++ below does exactly this: each GPU thread calls <code>next_batch()</code> when it is free.</p>
+      </section>
+      <section><h3>more out of each GPU</h3><ul>
+        <li>Prepare batch n + 1 while batch n runs — tokenize, copy to pinned memory, start the transfer — so the GPU never waits on the CPU. The 100&nbsp;ms is only all GPU if this overlaps.</li>
+        <li>Variable lengths mean padding to the longest request in the batch: bucket by length, or cap a batch by tokens instead of by count.</li>
+      </ul></section>
+      <section><h3>what to watch</h3>
+        <p>Queue depth and the age of the oldest request; time spent forming batches; the batch fill histogram; GPU busy time; p50 and p99, end to end and per stage; 429s, sheds, timeouts and model errors; answers per second; GPU-seconds per 1,000 answers. The lab shows most of them live.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>one queue, or one per GPU</h3>
+        <p><b class="k">One queue the GPUs pull from</b> sees all the traffic, so batches fill K times faster, no GPU sits idle while another has a backlog, and limits live in one place. The price is a component in the path: a batcher service in front of the GPUs, which needs its own redundancy and gets partitioned (by model, then by shard) as it grows.</p>
+        <p><b class="k">A queue inside each model server</b> behind a load balancer is simpler — no extra hop, it is what a dynamic batcher in a model server gives you — but each queue sees 1/K of the traffic. At low load batches leave emptier and cost more GPU time; near capacity the unlucky queues back up. Balance on outstanding work (least loaded, or best of two random choices), not round robin, and expect a crash to take that GPU's queue with it. In the lab, 4 GPUs at 90% load: p99 ~130&nbsp;ms with one queue, ~200&nbsp;ms with four.</p>
+      </section>
+      <section><h3>getting each answer home</h3><ul>
+        <li>Give every request an id. The front end that holds the caller's connection keeps a promise per id; the batch carries (id, input) pairs, the model returns outputs in input order, and result <i>i</i> completes promise <i>i</i>.</li>
+        <li>Across machines the batch also carries a reply address — the front end that owns the connection — or the batcher sits in the request path and answers on the same RPC.</li>
+        <li>Release the caller on every path: success, model error, timeout, disconnect. A caller that disconnects is cancelled: taken out of the queue if it hasn't launched, its result dropped if it has.</li>
+        <li>Propagate the deadline with the request, and never launch a request that cannot finish before it (now + 100&nbsp;ms &gt; deadline).</li>
+      </ul></section>
+      <section><h3>overload</h3><ul>
+        <li>Capacity is fixed at GPUs × 1,000&nbsp;/s at best. Above it the queue grows by the excess every second, forever, and every caller's wait with it (scenario 7).</li>
+        <li>Bound the queue — by length or by the age of its oldest request — and refuse at the door with 429 or 503 and <code>Retry-After</code>. A refusal in a millisecond beats a timeout after seconds. Size the limit as what drains within the budget: (budget − 100&nbsp;ms) × capacity.</li>
+        <li>Shed what nobody waits for. Without it the GPUs spend overload answering callers who already left, and useful throughput falls to zero (scenario 9).</li>
+        <li>Autoscale on queue wait and batch fill, not CPU, and keep headroom for the peak: bursts that average 60% load still overrun (scenario 10).</li>
+        <li>Priorities and tenants get separate queues and a fair share of each batch; drop the lowest priority first. Clients retry with exponential backoff, jitter and a retry budget, or retries become the overload.</li>
+      </ul></section>
+      <section><h3>failures</h3><ul>
+        <li><b class="k">A GPU dies mid-batch.</b> The worker holds a lease on its batch; when the connection drops or the lease runs out (a few × 100&nbsp;ms), the batch goes back to the front of the queue. Inference is side-effect free, so retrying is safe; keep request ids to drop a duplicate answer from a worker that was only slow (scenario 11).</li>
+        <li><b class="k">A request that fails every batch it joins.</b> Retrying the whole batch fails all its neighbours with it. Split the failed batch in half and retry the halves: the bad request is alone after ~log₂&nbsp;100 ≈ 7 rounds and only its caller gets the error (scenario 12; the C++ needs 13 model calls).</li>
+        <li><b class="k">Transient errors.</b> A small retry budget, then fail fast; take a GPU that keeps failing out of rotation.</li>
+      </ul></section>
+      <section><h3>follow-ups to expect</h3><ul>
+        <li><b class="k">Batch time depends on what's in it.</b> Schedule by a token budget, group similar lengths, estimate each request's cost.</li>
+        <li><b class="k">One long answer holds the whole batch.</b> Continuous batching: requests join and leave the running batch between decoding steps (Orca, vLLM), so short ones return early. Or separate queues by expected length, and a max_tokens.</li>
+        <li><b class="k">Several models.</b> They cannot share a batch: a queue and batcher per model, GPUs placed by demand, cold models sharing GPUs.</li>
+        <li><b class="k">The 100&nbsp;ms is end to end.</b> Then nothing is left for waiting: W = 0, in-region callers, and a talk about whether the target is real.</li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= CODE -->
+<section class="sec" id="code">
+  <div class="ph"><h2>A batcher in C++</h2><span class="cx">one queue · GPU threads pull · <b>100</b> or <b>W</b> · bisect on failure</span></div>
+  <p class="lede">About a hundred lines of the core: <code>submit()</code> never blocks and returns a future; each GPU thread asks for a batch when it is free; a full queue refuses at once; expired requests are answered without spending GPU time; a failed batch is split until the request that breaks it is alone. The model is a stand-in that sleeps 100&nbsp;ms. The output is real, from <code>g++ 13</code>.</p>
+  <div class="snip" data-src="src-batcher" data-name="batcher.cpp" data-out="out-batcher" data-cmd="g++ -std=c++17 -O2 -pthread batcher.cpp &amp;&amp; ./a.out"></div>
+</section>
+
+<section class="ref" id="cheat" aria-label="Reference">
+  <div>
+    <h2>which knob when</h2>
+    <table class="cheat">
+      <tr><th>you see</th><th>it means</th><th>turn</th></tr>
+      <tr><td>p99 far above p50 at low load</td><td>the policy waits for full batches</td><td>add a max wait W</td></tr>
+      <tr><td>batches mostly empty, GPU time high</td><td>launching too eagerly</td><td>raise W, or use fewer GPUs</td></tr>
+      <tr><td>queue grows steadily, never drains</td><td>arrivals above capacity</td><td>more GPUs; until then, a queue limit</td></tr>
+      <tr><td>GPUs busy, answers ≈ 0</td><td>serving callers who left</td><td>shed expired requests, propagate deadlines</td></tr>
+      <tr><td>one GPU backed up, others idle</td><td>per-GPU queues, poor routing</td><td>least loaded / best of two, or one shared queue</td></tr>
+      <tr><td>p99 spikes while the average is fine</td><td>bursts above capacity</td><td>headroom for the peak, autoscale on queue wait</td></tr>
+      <tr><td>bursts of errors around one request</td><td>a poison input failing its neighbours</td><td>bisect failed batches, cap attempts</td></tr>
+    </table>
+  </div>
+  <div>
+    <h2>words</h2>
+    <dl class="words">
+      <dt>batch fill</dt><dd>Requests per batch ÷ the cap. With a fixed 100&nbsp;ms per batch, it is the share of GPU time that does useful work.</dd>
+      <dt>max wait (W)</dt><dd>How long the oldest request may wait for a batch to fill before it launches anyway.</dd>
+      <dt>late binding</dt><dd>Choosing a batch's contents when a GPU is ready for it, not before, so late arrivals ride along.</dd>
+      <dt>backpressure</dt><dd>Telling callers to slow down — a fast refusal, a 429 — instead of queueing without limit.</dd>
+      <dt>load shedding</dt><dd>Dropping work that can no longer be useful: expired requests, low priorities first.</dd>
+      <dt>goodput</dt><dd>Answers that reach a caller in time, per second. Under overload it can fall while the GPUs stay busy.</dd>
+      <dt>p99</dt><dd>The latency 99% of requests beat. The target to design for, because bursts live in the tail.</dd>
+      <dt>continuous batching</dt><dd>For text generation: changing a running batch between decoding steps so requests join and leave independently.</dd>
+    </dl>
+  </div>
+</section>
+</div>
+</main>
+
+<footer><div class="wrap">no cookies · no trackers · the simulator runs in your browser · <a href="/graphs/">graphs</a> · <a href="/dp/">dynamic programming</a> · <a href="/np/">p vs np</a> · <a href="/">termit.dev</a></div></footer>
+
+<script type="text/plain" id="src-batcher">
+// A dynamic batcher: callers submit one input and get a future; GPU threads
+// pull from one shared queue. A batch launches when 100 requests wait or the
+// oldest has waited max_wait, and it is formed the moment a GPU is free, so
+// everything that piled up meanwhile rides along.
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <future>
+#include <iostream>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
+using namespace std::chrono_literals;
+using Clock = chrono::steady_clock;
+using Model = function<vector<string>(const vector<string>&)>;
+
+struct Request {
+    string input;                     // ~300 characters
+    Clock::time_point arrived, deadline;
+    promise<string> result;           // the caller waits on the matching future
+};
+
+class Batcher {
+public:
+    Batcher(Model model, int gpus, size_t max_batch, chrono::milliseconds max_wait, size_t max_queue)
+        : model_(std::move(model)), max_batch_(max_batch), max_wait_(max_wait), max_queue_(max_queue) {
+        for (int g = 0; g < gpus; g++) gpus_.emplace_back([this] { gpu_loop(); });
+    }
+    ~Batcher() {
+        { lock_guard<mutex> lk(mu_); stop_ = true; }
+        cv_.notify_all();
+        for (auto& t : gpus_) t.join();
+    }
+
+    // never blocks: with the queue full the caller hears "no" at once
+    future<string> submit(string input, chrono::milliseconds timeout = 2s) {
+        Request r;
+        r.input = std::move(input);
+        r.arrived = Clock::now();
+        r.deadline = r.arrived + timeout;
+        future<string> f = r.result.get_future();
+        {
+            lock_guard<mutex> lk(mu_);
+            if (queue_.size() >= max_queue_) {
+                r.result.set_exception(make_exception_ptr(runtime_error("overloaded, retry later")));
+                return f;
+            }
+            queue_.push_back(std::move(r));
+        }
+        cv_.notify_one();
+        return f;
+    }
+
+private:
+    void gpu_loop() {
+        for (;;) {
+            vector<Request> batch = next_batch();
+            if (batch.empty()) return;  // shutting down
+            run(batch, 0, batch.size());
+        }
+    }
+
+    // sleep until a batch is due, then take up to max_batch from the front
+    vector<Request> next_batch() {
+        unique_lock<mutex> lk(mu_);
+        for (;;) {
+            drop_expired();
+            if (queue_.size() >= max_batch_) break;           // full: go now
+            if (!queue_.empty()) {
+                Clock::time_point due = queue_.front().arrived + max_wait_;
+                if (stop_ || Clock::now() >= due) break;      // the oldest has waited long enough
+                cv_.wait_until(lk, due);
+            } else if (stop_) {
+                return {};
+            } else {
+                cv_.wait(lk);
+            }
+        }
+        size_t n = min(queue_.size(), max_batch_);
+        vector<Request> batch;
+        batch.reserve(n);
+        for (size_t i = 0; i < n; i++) {
+            batch.push_back(std::move(queue_.front()));
+            queue_.pop_front();
+        }
+        return batch;
+    }
+
+    // callers that already gave up get their error now and cost no GPU time
+    // (everyone has the same timeout here, so deadlines are in queue order)
+    void drop_expired() {
+        Clock::time_point now = Clock::now();
+        while (!queue_.empty() && queue_.front().deadline <= now) {
+            queue_.front().result.set_exception(make_exception_ptr(runtime_error("deadline exceeded")));
+            queue_.pop_front();
+        }
+    }
+
+    // one bad input must not fail its neighbours: on an error, split and retry
+    void run(vector<Request>& b, size_t lo, size_t hi) {
+        vector<string> in;
+        for (size_t i = lo; i < hi; i++) in.push_back(b[i].input);
+        try {
+            vector<string> out = model_(in);                  // ~100 ms, whatever the size
+            for (size_t i = lo; i < hi; i++) b[i].result.set_value(std::move(out[i - lo]));
+        } catch (...) {
+            if (hi - lo == 1) { b[lo].result.set_exception(current_exception()); return; }
+            size_t mid = lo + (hi - lo) / 2;
+            run(b, lo, mid);
+            run(b, mid, hi);
+        }
+    }
+
+    Model model_;
+    size_t max_batch_;
+    chrono::milliseconds max_wait_;
+    size_t max_queue_;
+    mutex mu_;
+    condition_variable cv_;
+    deque<Request> queue_;
+    bool stop_ = false;
+    vector<thread> gpus_;
+};
+
+int main() {
+    // a stand-in for the GPU: 100 ms per call, whatever the batch size;
+    // an input containing "poison" makes the whole call fail
+    mutex log_mu;
+    vector<size_t> calls;  // the size of every batch the "GPU" ran
+    Model model = [&](const vector<string>& in) {
+        { lock_guard<mutex> lk(log_mu); calls.push_back(in.size()); }
+        this_thread::sleep_for(100ms);
+        for (const string& s : in)
+            if (s.find("poison") != string::npos) throw runtime_error("model crashed on this batch");
+        vector<string> out;
+        for (const string& s : in) out.push_back("answer to " + s.substr(0, 10));
+        return out;
+    };
+    auto sizes = [&](size_t from) {
+        lock_guard<mutex> lk(log_mu);
+        string s;
+        for (size_t i = from; i < calls.size(); i++) s += (i > from ? " " : "") + to_string(calls[i]);
+        return s;
+    };
+    auto ms = [](Clock::duration d) {  // rounded to 10 ms, so the output is stable
+        long long x = chrono::duration_cast<chrono::milliseconds>(d).count();
+        return to_string((x + 5) / 10 * 10) + " ms";
+    };
+    string prompt(300, 'x');  // every input is ~300 characters
+
+    Batcher batcher(model, /*gpus=*/2, /*max_batch=*/100, /*max_wait=*/20ms, /*max_queue=*/1000);
+
+    // 1. a burst of 250: two GPUs take a full batch each, the last 50 wait for a free GPU
+    size_t mark = 0;
+    Clock::time_point t0 = Clock::now();
+    vector<future<string>> fs;
+    for (int i = 0; i < 250; i++) fs.push_back(batcher.submit("req " + to_string(i) + " " + prompt));
+    Clock::duration first{}, last{};
+    for (size_t i = 0; i < fs.size(); i++) {
+        fs[i].get();
+        Clock::duration d = Clock::now() - t0;
+        if (i == 0) first = d;
+        last = max(last, d);
+    }
+    cout << "burst of 250   batches " << sizes(mark) << "   callers waited " << ms(first) << " to " << ms(last) << '\n';
+
+    // 2. three stragglers 5 ms apart: the first waits max_wait for company
+    mark = calls.size();
+    fs.clear();
+    t0 = Clock::now();
+    for (int i = 0; i < 3; i++) {
+        fs.push_back(batcher.submit("late " + to_string(i) + " " + prompt));
+        this_thread::sleep_for(5ms);
+    }
+    for (auto& f : fs) f.get();
+    cout << "3 stragglers   batches " << sizes(mark) << "   answered after " << ms(Clock::now() - t0) << '\n';
+
+    // 3. one poison input among 100: only its own caller sees the error
+    mark = calls.size();
+    fs.clear();
+    for (int i = 0; i < 100; i++) fs.push_back(batcher.submit((i == 37 ? "poison " : "req ") + prompt));
+    int ok = 0;
+    string err;
+    for (auto& f : fs) {
+        try { f.get(); ok++; } catch (const exception& e) { err = e.what(); }
+    }
+    cout << "poison         " << ok << " answered, 1 error (" << err << "), "
+         << calls.size() - mark << " model calls to corner it\n";
+
+    // 4. overload: 1,500 arrive while both GPUs are busy and the queue holds 1,000
+    mark = calls.size();
+    fs.clear();
+    for (int i = 0; i < 101; i++) fs.push_back(batcher.submit("warm " + prompt));
+    this_thread::sleep_for(40ms);  // both GPUs are running now
+    int refused = 0;
+    for (int i = 0; i < 1500; i++) {
+        future<string> f = batcher.submit("rush " + prompt);
+        if (f.wait_for(0s) == future_status::ready) {  // decided already: refused
+            try { f.get(); } catch (const exception&) { refused++; }
+        } else {
+            fs.push_back(std::move(f));
+        }
+    }
+    for (auto& f : fs) f.get();
+    cout << "overload       " << refused << " refused at once, " << fs.size() << " answered in "
+         << calls.size() - mark << " batches\n";
+}
+</script>
+<script type="text/plain" id="out-batcher">
+burst of 250   batches 100 100 50   callers waited 100 ms to 200 ms
+3 stragglers   batches 3   answered after 120 ms
+poison         99 answered, 1 error (model crashed on this batch), 13 model calls to corner it
+overload       500 refused at once, 1101 answered in 12 batches
+</script>
+<script>
+/* The batching lab's model: callers, a batcher and GPU workers as a
+   discrete-event simulation, in milliseconds of simulated time. No DOM in
+   here, so node runs the same code the page does. */
+(function (root) {
+  'use strict';
+  const INF = Infinity, EPS = 1e-9, KMAX = 16, HARD = 400000;
+
+  function rng(seed) {  // mulberry32: small, fast, seedable
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // a ring buffer: FIFO at the back, retries go back in at the front
+  class Deque {
+    constructor() { this.cap = 256; this.a = new Array(this.cap); this.h = 0; this.n = 0; }
+    get length() { return this.n; }
+    grow() {
+      const b = new Array(this.cap * 2);
+      for (let i = 0; i < this.n; i++) b[i] = this.a[(this.h + i) & (this.cap - 1)];
+      this.a = b; this.h = 0; this.cap *= 2;
+    }
+    push(x) { if (this.n === this.cap) this.grow(); this.a[(this.h + this.n) & (this.cap - 1)] = x; this.n++; }
+    unshift(x) { if (this.n === this.cap) this.grow(); this.h = (this.h - 1) & (this.cap - 1); this.a[this.h] = x; this.n++; }
+    shift() {
+      const x = this.a[this.h];
+      this.a[this.h] = undefined; this.h = (this.h + 1) & (this.cap - 1); this.n--;
+      return x;
+    }
+    peek() { return this.n ? this.a[this.h] : undefined; }
+    at(i) { return this.a[(this.h + i) & (this.cap - 1)]; }
+  }
+
+  // pending events, earliest first; ties keep the order they were scheduled in
+  class Events {
+    constructor() { this.a = []; this.seq = 0; }
+    get size() { return this.a.length; }
+    peekT() { return this.a.length ? this.a[0].t : INF; }
+    push(t, k, x, y) {
+      const a = this.a, e = { t, s: this.seq++, k, x, y };
+      let i = a.length;
+      a.push(e);
+      while (i > 0) {
+        const p = (i - 1) >> 1, q = a[p];
+        if (q.t < t || (q.t === t && q.s < e.s)) break;
+        a[i] = q; i = p;
+      }
+      a[i] = e;
+    }
+    pop() {
+      const a = this.a, top = a[0], last = a.pop();
+      if (a.length) {
+        let i = 0;
+        const n = a.length;
+        for (;;) {
+          const l = 2 * i + 1, r = l + 1;
+          let m = i, mv = last;
+          if (l < n && (a[l].t < mv.t || (a[l].t === mv.t && a[l].s < mv.s))) { m = l; mv = a[l]; }
+          if (r < n && (a[r].t < mv.t || (a[r].t === mv.t && a[r].s < mv.s))) { m = r; mv = a[r]; }
+          if (m === i) break;
+          a[i] = a[m]; i = m;
+        }
+        a[i] = last;
+      }
+      return top;
+    }
+  }
+
+  // arrival rate over time, as a multiple of the mean; every pattern averages to 1
+  const PATTERNS = {
+    steady: { peak: 1, f: () => 1 },
+    bursty: { peak: 2.6, f: (t) => (t % 2000 < 600 ? 2.6 : 0.22 / 0.7) },        // 0.6 s at 2.6x, then 1.4 s quiet
+    wave: { peak: 1.75, f: (t) => 1 + 0.75 * Math.sin((2 * Math.PI * t) / 20000) }, // a 20 s day
+    spike: { peak: 4, f: (t) => { const x = t % 12000; return x >= 8000 && x < 9000 ? 4 : 8 / 11; } },
+  };
+
+  const DEFAULTS = {
+    B: 100, svc: 100, bytes: 300,          // the givens: 100 items, 100 ms, ~300 characters each
+    jitter: 0,                             // batch time varies by up to ±jitter (a fraction)
+    K: 1, policy: 'wait', W: 50, T: 50,    // policy: none | full | wait | greedy | timer
+    topo: 'shared', route: 'rr',           // shared queue, or one per GPU behind a balancer: rr | random | jsq | p2c
+    rate: 400, pattern: 'steady',
+    qcap: INF, timeout: INF, shed: false,  // admission control and caller deadlines
+    fail: 0, iso: 'retry', attempts: 3,    // batch failures: retry the whole batch, or bisect it
+    slo: 300, restart: 3000, seed: 7,
+  };
+
+  // ---------------------------------------------------------------- stats
+  const KEYS = ['arr', 'rej', 'shed', 'late', 'err', 'ok', 'slo', 'bat', 'items', 'bfail'];
+  class Stats {
+    constructor() {
+      this.NB = 1200;  // 100 ms buckets, two minutes of them
+      this.bt = new Float64Array(this.NB).fill(-1);
+      this.f = {}; this.tot = { busy: 0 };
+      for (const k of KEYS) { this.f[k] = new Float64Array(this.NB); this.tot[k] = 0; }
+      // every answered request: when, total latency, time before its batch started
+      this.CAP = 1 << 18; this.n = 0;
+      this.ct = new Float64Array(this.CAP); this.cl = new Float32Array(this.CAP); this.cw = new Float32Array(this.CAP);
+      this.tmp = null;
+      // every batch that ended
+      this.BC = 1 << 14; this.nb = 0;
+      this.bs = new Float64Array(this.BC); this.be = new Float64Array(this.BC); this.bn = new Uint16Array(this.BC);
+      this.bmin = new Float32Array(this.BC); this.bmax = new Float32Array(this.BC);
+      this.bok = new Uint8Array(this.BC); this.bw = new Uint8Array(this.BC);
+      // queue depth and work in flight, every 50 ms
+      this.SC = 2400; this.ns = 0;
+      this.st = new Float64Array(this.SC); this.sq = new Float64Array(this.SC); this.sf = new Float64Array(this.SC);
+    }
+    add(k, t, v) {
+      const b = Math.floor(t / 100), i = b % this.NB;
+      if (this.bt[i] !== b) { this.bt[i] = b; for (const key of KEYS) this.f[key][i] = 0; }
+      this.f[k][i] += v; this.tot[k] += v;
+    }
+    answer(t, lat, wait, inSlo) {
+      this.add('ok', t, 1);
+      if (inSlo) this.add('slo', t, 1);
+      const i = this.n & (this.CAP - 1);
+      this.ct[i] = t; this.cl[i] = lat; this.cw[i] = wait; this.n++;
+    }
+    batch(b, wid, t, ok) {
+      let lo = INF, hi = -INF;
+      for (const it of b.items) { const l = t - it.t0; if (l < lo) lo = l; if (l > hi) hi = l; }
+      const i = this.nb & (this.BC - 1);
+      this.bs[i] = b.t0; this.be[i] = t; this.bn[i] = b.items.length;
+      this.bmin[i] = lo; this.bmax[i] = hi; this.bok[i] = ok ? 1 : 0; this.bw[i] = wid; this.nb++;
+      this.add('bat', t, 1); this.add('items', t, b.items.length);
+      if (!ok) this.add('bfail', t, 1);
+      this.tot.busy += t - b.t0;
+    }
+    sample(t, q, f) {
+      const i = this.ns % this.SC;
+      this.st[i] = t; this.sq[i] = q; this.sf[i] = f; this.ns++;
+    }
+    // rates and percentiles over the last `win` ms; running batches count as busy
+    window(now, win, K, B, running) {
+      const from = Math.max(0, now - win), sum = {};
+      for (const k of KEYS) sum[k] = 0;
+      const b1 = Math.floor(now / 100) - (now % 100 === 0 && now > 0 ? 1 : 0);
+      const b0 = Math.max(0, Math.floor(from / 100));
+      for (let b = b0; b <= b1; b++) {
+        const i = b % this.NB;
+        if (this.bt[i] === b) for (const k of KEYS) sum[k] += this.f[k][i];
+      }
+      const span = Math.max(1e-6, (now - b0 * 100) / 1000);
+      // latency percentiles of the requests answered in the window
+      if (!this.tmp) this.tmp = new Float64Array(this.CAP);
+      let m = 0, lsum = 0, wsum = 0;
+      for (let j = this.n - 1; j >= 0 && j >= this.n - this.CAP; j--) {
+        const i = j & (this.CAP - 1);
+        if (this.ct[i] < from) break;
+        this.tmp[m++] = this.cl[i]; lsum += this.cl[i]; wsum += this.cw[i];
+      }
+      const lat = this.tmp.subarray(0, m);
+      lat.sort();
+      const q = (p) => (m ? lat[Math.min(m - 1, Math.floor(p * m))] : NaN);
+      // GPU time spent inside the window
+      let busy = 0;
+      for (let j = this.nb - 1; j >= 0 && j >= this.nb - this.BC; j--) {
+        const i = j & (this.BC - 1);
+        if (this.be[i] <= from) break;
+        busy += this.be[i] - Math.max(this.bs[i], from);
+      }
+      for (const t0 of running) busy += now - Math.max(t0, from);
+      const slots = sum.bat * B;
+      return {
+        span, n: m,
+        offered: sum.arr / span, answered: sum.ok / span, rejected: sum.rej / span, shed: sum.shed / span,
+        late: sum.late / span, errors: sum.err / span, batches: sum.bat / span,
+        p50: q(0.5), p95: q(0.95), p99: q(0.99), max: m ? lat[m - 1] : NaN,
+        mean: m ? lsum / m : NaN, wait: m ? wsum / m : NaN,
+        inSlo: sum.ok + sum.rej + sum.shed + sum.late + sum.err ? sum.slo / (sum.ok + sum.rej + sum.shed + sum.late + sum.err) : NaN,  // of requests that finished, one way or another
+        fill: slots ? sum.items / slots : NaN, avgBatch: sum.bat ? sum.items / sum.bat : NaN,
+        util: (now - from) > 0 ? busy / (K * (now - from)) : 0,
+        gpuPerK: sum.ok ? busy / sum.ok : NaN,  // GPU-ms per answer = GPU-seconds per 1,000 answers
+      };
+    }
+  }
+
+  // ---------------------------------------------------------------- the model
+  class Sim {
+    constructor(cfg) {
+      this.cfg = Object.assign({}, DEFAULTS, cfg || {});
+      this.reset();
+    }
+
+    reset() {
+      const c = this.cfg;
+      this.now = 0;
+      this.rand = rng(c.seed);
+      this.ev = new Events();
+      this.Q = []; this.R = [];  // per lane: waiting requests, and pre-formed retry batches
+      for (let i = 0; i < KMAX; i++) { this.Q.push(new Deque()); this.R.push(new Deque()); }
+      this.w = [];
+      for (let i = 0; i < KMAX; i++) this.w.push({ id: i, st: i < c.K ? 'idle' : 'off', b: null, upAt: 0 });
+      this.armT = new Float64Array(KMAX).fill(INF);
+      this.ids = 0; this.bids = 0; this.rr = 0; this.arrGen = 0; this.tickGen = 0;
+      this.stats = new Stats();
+      this.nextSample = 0;
+      this.fx = [];        // what just happened, for the animation to draw
+      this.fxOn = true;    // the load sweep runs without it
+      this.scheduleArrival();
+      this.scheduleTick();
+    }
+
+    emit(k, a, b, c) {
+      if (!this.fxOn) return;
+      if (this.fx.length > 30000) this.fx.splice(0, 10000);
+      this.fx.push({ k, a, b, c, t: this.now });
+    }
+
+    // ------------------------------------------------------------ topology
+    shared() { return this.cfg.topo === 'shared'; }
+    serves(lane) { return this.shared() ? lane === 0 : lane < this.cfg.K; }
+    laneOf(wid) { return this.shared() ? 0 : wid; }
+    home(lane) { return this.serves(lane) ? lane : this.shared() ? 0 : this.route(); }
+    load(i) {  // what a GPU already has: queued, retries, in flight
+      let n = this.Q[i].length;
+      const R = this.R[i];
+      for (let j = 0; j < R.length; j++) n += R.at(j).items.length;
+      const w = this.w[i];
+      if (w.b) n += w.b.items.length;
+      return n;
+    }
+    // the load balancer in front of per-GPU queues; health checks skip GPUs that are down
+    route() {
+      const c = this.cfg;
+      if (this.shared()) return 0;
+      const pool = [];
+      for (let i = 0; i < c.K; i++) if (this.w[i].st !== 'down') pool.push(i);
+      if (!pool.length) for (let i = 0; i < c.K; i++) pool.push(i);
+      const n = pool.length;
+      if (n === 1) return pool[0];
+      switch (c.route) {
+        case 'random': return pool[Math.floor(this.rand() * n)];
+        case 'jsq': {
+          let best = pool[0], bv = this.load(best);
+          for (let j = 1; j < n; j++) { const v = this.load(pool[j]); if (v < bv) { bv = v; best = pool[j]; } }
+          return best;
+        }
+        case 'p2c': {
+          const a = Math.floor(this.rand() * n);
+          let b = Math.floor(this.rand() * (n - 1));
+          if (b >= a) b++;
+          return this.load(pool[a]) <= this.load(pool[b]) ? pool[a] : pool[b];
+        }
+        default: { const i = pool[this.rr % n]; this.rr = (this.rr + 1) % 1e9; return i; }
+      }
+    }
+    freeWorker(lane) {
+      const c = this.cfg;
+      if (this.shared()) {
+        if (lane !== 0) return null;
+        for (let i = 0; i < c.K; i++) if (this.w[i].st === 'idle') return this.w[i];
+        return null;
+      }
+      if (lane >= c.K) return null;
+      return this.w[lane].st === 'idle' ? this.w[lane] : null;
+    }
+
+    // ------------------------------------------------------------ time
+    scheduleArrival() {
+      const gen = ++this.arrGen, c = this.cfg, P = PATTERNS[c.pattern] || PATTERNS.steady;
+      if (!(c.rate > 0)) return;
+      const lmax = (c.rate * P.peak) / 1000;  // per ms
+      let t = this.now;
+      for (let guard = 0; guard < 100000; guard++) {  // thinning: propose at the peak rate, keep some
+        t += -Math.log(1 - this.rand()) / lmax;
+        if (this.rand() * P.peak <= P.f(t)) break;
+      }
+      this.ev.push(t, 'arr', gen, 0);
+    }
+    scheduleTick() {
+      const c = this.cfg;
+      if (c.policy !== 'timer') return;
+      const gen = ++this.tickGen;
+      this.ev.push((Math.floor(this.now / c.T + EPS) + 1) * c.T, 'tick', gen, 0);
+    }
+    nextTick() { const T = this.cfg.T; return (Math.floor(this.now / T + EPS) + 1) * T; }
+
+    run(until) {
+      const ev = this.ev;
+      while (ev.peekT() <= until) {
+        const e = ev.pop();
+        this.sampleTo(e.t);
+        this.now = e.t;
+        switch (e.k) {
+          case 'arr':
+            if (e.x === this.arrGen) { this.admit(false); this.scheduleArrival(); }
+            break;
+          case 'done': this.onDone(e.x, e.y); break;
+          case 'chk':
+            if (e.t >= this.armT[e.x] - EPS) this.armT[e.x] = INF;
+            this.dispatch(e.x, false);
+            break;
+          case 'tick':
+            if (e.x === this.tickGen) { this.dispatchAll(true); ev.push(e.t + this.cfg.T, 'tick', e.x, 0); }
+            break;
+          case 'up': this.onUp(e.x); break;
+          default:
+        }
+      }
+      this.sampleTo(until);
+      if (until > this.now) this.now = until;
+    }
+    sampleTo(t) {
+      while (this.nextSample <= t) {
+        this.stats.sample(this.nextSample, this.queued(), this.inflight());
+        this.nextSample += 50;
+      }
+    }
+    queued() {
+      let n = 0;
+      for (let i = 0; i < KMAX; i++) {
+        n += this.Q[i].length;
+        const R = this.R[i];
+        for (let j = 0; j < R.length; j++) n += R.at(j).items.length;
+      }
+      return n;
+    }
+    inflight() { let n = 0; for (const w of this.w) if (w.b) n += w.b.items.length; return n; }
+    running() { const r = []; for (const w of this.w) if (w.b) r.push(w.b.t0); return r; }
+
+    // ------------------------------------------------------------ requests
+    admit(poison) {
+      const c = this.cfg, now = this.now;
+      this.stats.add('arr', now, 1);
+      const lane = this.route(), Q = this.Q[lane];
+      const cap = this.shared() ? c.qcap : Math.ceil(c.qcap / c.K);
+      if (Q.length >= cap || Q.length >= HARD) {  // backpressure: say no now, not after a timeout
+        this.stats.add('rej', now, 1);
+        this.emit('rej', lane, 0);
+        return;
+      }
+      Q.push({ id: ++this.ids, t0: now, att: 0, p: poison, ts: 0 });
+      this.emit('arr', lane, poison ? 1 : 0);
+      this.dispatch(lane, false);
+    }
+    burst(n) { for (let i = 0; i < n; i++) this.admit(false); }
+    poison() { this.admit(true); }
+
+    // requests whose caller will have given up before a batch could finish
+    dropStale(lane) {
+      const c = this.cfg, Q = this.Q[lane], budget = c.timeout - c.svc;
+      let n = 0;
+      while (Q.length && this.now - Q.peek().t0 > budget) { Q.shift(); n++; }
+      if (n) { this.stats.add('shed', this.now, n); this.emit('shed', lane, n); }
+    }
+
+    // ------------------------------------------------------------ the batcher
+    dispatch(lane, tick) {
+      const c = this.cfg;
+      if (!this.serves(lane)) return;
+      if (c.shed && c.timeout < INF) this.dropStale(lane);
+      const Q = this.Q[lane], R = this.R[lane];
+      for (;;) {
+        const w = this.freeWorker(lane);
+        if (!w) break;
+        if (R.length) { this.start(w, R.shift(), lane); continue; }  // retries go first
+        if (!Q.length) break;
+        let go;
+        switch (c.policy) {
+          case 'full': go = Q.length >= c.B; break;
+          case 'wait': go = Q.length >= c.B || this.now - Q.peek().t0 >= c.W - EPS; break;
+          case 'timer': go = tick; break;
+          default: go = true;  // none, greedy: never leave a GPU idle while work waits
+        }
+        if (!go) break;
+        // the batch is formed now, when a GPU can take it: everything that piled up rides along
+        const n = Math.min(c.policy === 'none' ? 1 : c.B, Q.length), items = new Array(n);
+        for (let i = 0; i < n; i++) items[i] = Q.shift();
+        this.start(w, { items, sub: 0 }, lane);
+      }
+      this.arm(lane);
+    }
+    dispatchAll(tick) {
+      if (this.shared()) this.dispatch(0, tick);
+      else for (let i = 0; i < this.cfg.K; i++) this.dispatch(i, tick);
+    }
+    // wake up when the oldest request has waited W, or when its caller is about to give up
+    arm(lane) {
+      const c = this.cfg, Q = this.Q[lane];
+      if (!Q.length) return;
+      const head = Q.peek().t0;
+      let t = INF;
+      if (c.policy === 'wait' && Q.length < c.B && this.freeWorker(lane)) t = head + c.W;
+      if (c.shed && c.timeout < INF) t = Math.min(t, head + c.timeout - c.svc + 1e-6);  // just past it
+      if (t < INF && t < this.armT[lane] - EPS) {
+        t = Math.max(t, this.now + 1e-6);  // always forward in time, never a loop at one instant
+        this.armT[lane] = t;
+        this.ev.push(t, 'chk', lane, 0);
+      }
+    }
+    start(w, b, lane) {
+      const c = this.cfg, now = this.now;
+      b.id = ++this.bids; b.t0 = now; b.t1 = now + (c.jitter ? c.svc * (1 + c.jitter * (2 * this.rand() - 1)) : c.svc); b.lane = lane;
+      for (const it of b.items) it.ts = now;
+      w.st = 'busy'; w.b = b;
+      this.ev.push(b.t1, 'done', w.id, b.id);
+      this.emit('go', w.id, b, lane);
+    }
+    onDone(wid, bid) {
+      const w = this.w[wid], c = this.cfg;
+      if (!w.b || w.b.id !== bid) return;  // the GPU crashed under this batch
+      const b = w.b;
+      w.b = null;
+      w.st = wid < c.K ? 'idle' : 'off';
+      let poisoned = false;
+      for (const it of b.items) if (it.p) { poisoned = true; break; }
+      const failed = poisoned || (c.fail > 0 && this.rand() < c.fail);
+      this.stats.batch(b, wid, this.now, !failed);
+      if (failed) this.fail(b, this.home(b.lane));
+      else for (const it of b.items) this.finish(it);
+      this.emit(failed ? 'fail' : 'done', wid, b, b.lane);
+      if (w.st === 'idle') this.dispatch(this.laneOf(wid), false);
+      if (failed && !this.shared()) this.dispatchAll(false);
+    }
+    finish(it) {
+      const c = this.cfg, lat = this.now - it.t0;
+      if (lat > c.timeout + EPS) this.stats.add('late', this.now, 1);  // nobody is waiting any more: wasted work
+      else this.stats.answer(this.now, lat, it.ts - it.t0, lat <= c.slo + EPS);
+    }
+    // a failed batch: retry it whole, or split it to corner the request that breaks it
+    fail(b, lane) {
+      const c = this.cfg, R = this.R[lane], Q = this.Q[lane];
+      if (c.iso === 'bisect' && b.items.length > 1) {
+        const h = Math.ceil(b.items.length / 2);
+        R.unshift({ items: b.items.slice(h), sub: b.sub + 1 });
+        R.unshift({ items: b.items.slice(0, h), sub: b.sub + 1 });
+        return;
+      }
+      for (let i = b.items.length - 1; i >= 0; i--) {
+        const it = b.items[i];
+        it.att++;
+        if (it.att >= c.attempts) { this.stats.add('err', this.now, 1); continue; }
+        if (c.iso === 'bisect') R.unshift({ items: [it], sub: b.sub + 1 });
+        else Q.unshift(it);
+      }
+    }
+
+    // ------------------------------------------------------------ chaos
+    crash(wid) {
+      const c = this.cfg;
+      let w = wid === undefined ? null : this.w[wid];
+      if (!w || w.id >= c.K || w.st === 'down') {
+        const busy = [], up = [];
+        for (let i = 0; i < c.K; i++) { const x = this.w[i]; if (x.st === 'busy') busy.push(x); if (x.st !== 'down') up.push(x); }
+        const pool = busy.length ? busy : up;
+        if (!pool.length) return -1;
+        w = pool[Math.floor(this.rand() * pool.length)];
+      }
+      const b = w.b;
+      w.b = null; w.st = 'down'; w.upAt = this.now + c.restart;
+      this.ev.push(w.upAt, 'up', w.id, 0);
+      if (b) { this.stats.batch(b, w.id, this.now, false); this.requeue(b.items, true); }
+      if (!this.shared()) {  // its queue dies with it; the callers' retries land on other GPUs
+        const moved = [], Q = this.Q[w.id], R = this.R[w.id];
+        while (R.length) for (const it of R.shift().items) moved.push(it);
+        while (Q.length) moved.push(Q.shift());
+        this.requeue(moved, false);
+      }
+      this.emit('crash', w.id, b ? b.items.length : 0);
+      this.dispatchAll(false);
+      return w.id;
+    }
+    requeue(items, ran) {
+      const c = this.cfg, keep = [];
+      for (const it of items) {
+        if (ran) it.att++;
+        if (it.att >= c.attempts) this.stats.add('err', this.now, 1); else keep.push(it);
+      }
+      if (!keep.length) return;
+      keep.sort((a, b) => a.t0 - b.t0 || a.id - b.id);
+      if (this.shared()) { for (let i = keep.length - 1; i >= 0; i--) this.Q[0].unshift(keep[i]); return; }
+      const groups = new Map();
+      for (const it of keep) {
+        const l = this.route();
+        if (!groups.has(l)) groups.set(l, []);
+        groups.get(l).push(it);
+      }
+      for (const [l, arr] of groups) for (let i = arr.length - 1; i >= 0; i--) this.Q[l].unshift(arr[i]);
+    }
+    onUp(wid) {
+      const w = this.w[wid];
+      if (w.st !== 'down') return;
+      w.st = wid < this.cfg.K ? 'idle' : 'off';
+      this.emit('up', wid, 0);
+      this.dispatchAll(false);
+    }
+
+    // ------------------------------------------------------------ live changes
+    set(p) {
+      const c = this.cfg, old = Object.assign({}, c);
+      Object.assign(c, p);
+      if (c.K !== old.K || c.topo !== old.topo) this.reshape();
+      if (c.rate !== old.rate || c.pattern !== old.pattern) this.scheduleArrival();
+      if (c.policy !== old.policy || c.T !== old.T) { this.tickGen++; this.scheduleTick(); }
+      this.armT.fill(INF);
+      this.dispatchAll(false);
+    }
+    reshape() {
+      const c = this.cfg;
+      for (const w of this.w) {
+        if (w.id < c.K) { if (w.st === 'off') w.st = 'idle'; } else if (w.st === 'idle') w.st = 'off';
+      }
+      const items = [], batches = [];
+      for (let i = 0; i < KMAX; i++) {
+        const Q = this.Q[i], R = this.R[i];
+        while (R.length) batches.push(R.shift());
+        while (Q.length) items.push(Q.shift());
+      }
+      items.sort((a, b) => a.t0 - b.t0 || a.id - b.id);
+      if (this.shared()) {
+        for (const it of items) this.Q[0].push(it);
+        for (const b of batches) this.R[0].push(b);
+      } else {
+        for (const it of items) this.Q[this.route()].push(it);
+        batches.forEach((b, i) => this.R[i % c.K].push(b));
+      }
+    }
+
+    metrics(win) {
+      return this.stats.window(this.now, win || 5000, this.cfg.K, this.cfg.B, this.running());
+    }
+  }
+
+  // one point of the load sweep: a fresh run, warmed up, then measured
+  function measure(cfg, warm, dur) {
+    const s = new Sim(cfg);
+    s.fxOn = false;
+    s.run(warm);
+    s.run(warm + dur);
+    const m = s.metrics(dur);
+    m.queued = s.queued();
+    return m;
+  }
+
+  const BSIM = { Sim, measure, rng, Deque, Events, PATTERNS, DEFAULTS, KMAX };
+  if (typeof module !== 'undefined' && module.exports) module.exports = BSIM;
+  else root.BSIM = BSIM;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* The batching lab's page: controls, the animated pipeline, live numbers and
+   charts, guided scenarios and the load sweep. The model is window.BSIM. */
+(function () {
+  'use strict';
+  const { Sim, measure, DEFAULTS } = window.BSIM;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const INF = Infinity;
+
+  // ---------------------------------------------------------------- format
+  const nf = new Intl.NumberFormat('en-US');
+  const ok = (x) => typeof x === 'number' && isFinite(x);
+  function rate(x) {
+    if (!ok(x)) return '—';
+    if (x >= 100) return nf.format(Math.round(x));
+    if (x >= 10) return x.toFixed(0);
+    if (x >= 1) return x.toFixed(1);
+    return x > 0 ? x.toFixed(2) : '0';
+  }
+  function ms(x) {
+    if (!ok(x)) return '—';
+    if (x >= 100000) return Math.round(x / 1000) + ' s';
+    if (x >= 1000) return (x / 1000).toFixed(x >= 10000 ? 0 : 1) + ' s';
+    return Math.round(x) + ' ms';
+  }
+  const pct = (x) => (ok(x) ? Math.round(x * 100) + '%' : '—');
+  function bytes(b) {
+    if (!ok(b)) return '—';
+    if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+    if (b >= 1e6) return (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + ' MB';
+    if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+    return Math.round(b) + ' B';
+  }
+  const int = (x) => nf.format(Math.round(x));
+  const cap = (s) => (s.K * s.B * 1000) / s.svc;  // answers per second with every batch full
+  // windows in simulated time that last a sensible while on screen at any speed
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const statWin = () => clamp(speed * 20000, 1000, 5000);
+  const chartWin = () => clamp(speed * 60000, 3000, 20000);
+
+  // ---------------------------------------------------------------- state
+  const BASE = {
+    B: 100, svc: 100, bytes: 300, jitter: 0, slo: 300,
+    K: 1, policy: 'wait', W: 50, T: 50, topo: 'shared', route: 'rr',
+    rate: 300, pattern: 'steady', qcap: INF, timeout: INF, shed: false,
+    fail: 0, iso: 'retry', attempts: 3, restart: 3000, seed: 7,
+  };
+  const S = Object.assign({}, DEFAULTS, BASE);
+  let sim = new Sim(S);
+  let speed = 0.1, playing = true, shown = true, pending = [], scenId = null, sayText = '';
+
+  const POLICIES = [
+    ['none', 'no batching', 'var(--s1)', '#3987e5'],
+    ['full', 'wait for 100', 'var(--s2)', '#d95926'],
+    ['wait', '100 or W ms', 'var(--s3)', '#199e70'],
+    ['greedy', 'when a GPU frees', 'var(--s4)', '#c98500'],
+    ['timer', 'every T ms', 'var(--s5)', '#d55181'],
+  ];
+  const polName = (p) => {
+    if (p === 'wait') return `${S.B} or ${S.W} ms`;
+    if (p === 'timer') return `every ${S.T} ms`;
+    if (p === 'full') return `wait for ${S.B}`;
+    return POLICIES.find((x) => x[0] === p)[1];
+  };
+
+  // ---------------------------------------------------------------- scenarios
+  const SCEN = [
+    { id: 'one', n: 1, name: 'one at a time', speed: 0.25,
+      set: { policy: 'none', K: 1, rate: 8 },
+      text: 'No batching: every request has the GPU to itself for 100 ms, so one GPU answers at most 10 a second and leaves 99 of its 100 slots empty. At 8 a second it keeps up, barely — requests queue behind each other and p99 passes a second. Drag the rate to 12 and the queue never drains.' },
+    { id: 'full', n: 2, name: 'wait for 100', speed: 0.1,
+      set: { policy: 'full', K: 1, rate: 300 },
+      text: 'Launch only full batches: 1 GPU-second per 1,000 answers, the best this GPU can do, and it idles 70% of the time. But every request waits for 99 others: at 300 a second a batch takes a third of a second to fill. Drag the rate down to 30 and the oldest request waits over 3 s; at 3 a second it would be half a minute.' },
+    { id: 'wait', n: 3, name: '100 or 50 ms', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 1, rate: 300 },
+      text: 'The usual dynamic batcher: launch when 100 are waiting or when the oldest has waited W = 50 ms. At 300 a second the GPU is busy all the time, and each batch takes whatever piled up during the last one — about 30. Nobody waits more than 100 ms for a batch, so p99 stays under 200 ms. Push the rate to 900 and the same rule fills batches to 90%.' },
+    { id: 'greedy', n: 4, name: 'when a GPU frees', speed: 0.1,
+      set: { policy: 'greedy', K: 4, rate: 1600 },
+      text: 'Never let a GPU idle while anything waits. It sounds fastest, but a batch of 40 holds a GPU for the same 100 ms as a batch of 100: here all four GPUs are busy all the time with 40%-full batches, and new requests wait for one to free up. Switch to “100 or W ms” — p99 drops from ~190 to ~150 ms, and the GPU time per answer halves.' },
+    { id: 'shared', n: 5, name: '4 GPUs, one queue', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 4, rate: 3600 },
+      text: 'Four GPUs pull from one queue at 90% of their capacity. A full batch forms every 28 ms, and with batches full there is almost always a free GPU to take it: 100% fill, p99 ~130 ms. Keep this p99 in mind for the next scenario.' },
+    { id: 'per', n: 6, name: '4 GPUs, a queue each', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 4, rate: 3600, topo: 'per', route: 'random' },
+      text: 'Same traffic, same GPUs, but each GPU has its own queue behind a load balancer. Each queue sees a quarter of the traffic, so its batches take four times as long to fill: the 50 ms timer fires first, batches leave 90% full, the GPUs never rest — and p99 rises to ~200 ms. Least loaded or best of two don’t fix it; balance isn’t the problem, the split is.' },
+    { id: 'overload', n: 7, name: 'overload', speed: 0.1,
+      set: { policy: 'wait', K: 1, rate: 1300 },
+      text: '1,300 requests a second into a GPU that answers at most 1,000. Batches are full and the GPU is flat out, yet the queue grows by 300 every second, forever, and so does everyone’s wait — Little’s law: waiting requests = arrival rate × wait. Nothing recovers until the load drops or a GPU is added (drag GPUs to 2).' },
+    { id: 'backpressure', n: 8, name: 'backpressure', speed: 0.1,
+      set: { policy: 'wait', K: 1, rate: 1300, qcap: 200 },
+      text: 'The same overload with the queue bounded at 200 — what one GPU drains in 200 ms. The extra 300 a second are refused at the door in microseconds (a 429 the caller can retry elsewhere or later), and everyone admitted is answered within 300 ms. Refusing some is how the rest stay fast.' },
+    { id: 'zombies', n: 9, name: 'callers give up', speed: 0.1,
+      set: { policy: 'wait', K: 1, rate: 1300, timeout: 1000 },
+      text: 'Overload again, and callers give up after 1 s — but their requests stay in line. The GPU keeps working flat out on answers nobody waits for (red), and after ten seconds none of what it computes reaches a caller. Tick “skip requests whose caller will have given up”: answers return to 1,000 a second, though each arrives just inside the second. Scenario 8’s limit is what makes them fast.' },
+    { id: 'bursts', n: 10, name: 'bursts', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 2, rate: 1200, pattern: 'bursty' },
+      text: 'Two GPUs, 1,200 a second on average — 60% load — but arriving in bursts of 2.6× for 0.6 s. Each burst outruns the GPUs, the queue builds and drains, and p99 triples to ~470 ms with the same average. Capacity is planned for the peak. Switch the shape to steady and compare.' },
+    { id: 'crash', n: 11, name: 'a GPU dies', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 4, rate: 2400 }, at: [[2500, 'crash']],
+      text: 'A GPU dies mid-batch 2.5 s in. Its batch goes back to the front of the queue and runs on another GPU: those callers wait ~100 ms longer, and nobody gets an error. The three survivors can do 3,000 a second, so they absorb the 2,400 — that headroom is the point. Crash another and watch the queue.' },
+    { id: 'poison', n: 12, name: 'poison request', speed: 0.1,
+      set: { policy: 'wait', W: 50, K: 1, rate: 500 }, at: [[2500, 'poison']],
+      text: 'At 2.5 s one request arrives that makes any batch it is in fail. Retrying the whole batch fails it again, three times, with its ~50 neighbours — and all of them get an error. Switch “when a batch fails” to “split it in half” and press poison: the failed batch is halved until the bad request is alone, and only its own caller sees an error.' },
+  ];
+
+  // ---------------------------------------------------------------- controls
+  const panel = $('#panel');
+  const NUMERIC = new Set(['W', 'T', 'K', 'qcap', 'timeout', 'fail', 'B', 'svc', 'bytes', 'slo', 'jitter']);
+  function setS(patch, quiet) {
+    let structural = false;
+    for (const k in patch) {
+      if (S[k] === patch[k]) continue;
+      if (k === 'K' || k === 'topo' || k === 'B') structural = true;
+      S[k] = patch[k];
+    }
+    sim.set(patch);
+    if (structural) stage.relayout();
+    sweep.stale();
+    if (!quiet) syncUI();
+  }
+  panel.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.seg[data-k] .tbtn');
+    if (!b) return;
+    const k = b.parentNode.dataset.k, raw = b.dataset.v;
+    setS({ [k]: NUMERIC.has(k) ? Number(raw) : raw });
+  });
+  $$('input[type=range][data-k]', panel).forEach((r) => r.addEventListener('input', () => setS({ [r.dataset.k]: +r.value })));
+  $$('input[type=checkbox][data-k]', panel).forEach((c) => c.addEventListener('change', () => setS({ [c.dataset.k]: c.checked })));
+  $$('input[type=number][data-k]', panel).forEach((f) => f.addEventListener('change', () => {
+    const lo = +f.min, hi = +f.max;
+    let v = Math.round(+f.value);
+    if (!ok(v)) v = S[f.dataset.k];
+    v = Math.max(lo, Math.min(hi, v));
+    f.value = v;
+    setS({ [f.dataset.k]: v });
+  }));
+  // requests per second, on a log scale from 1 to 20,000
+  const rateEl = $('#rate'), RMAX = 20000;
+  const posToRate = (p) => {
+    const r = Math.pow(RMAX, p / 1000);
+    const m = Math.pow(10, Math.floor(Math.log10(r)) - 1);
+    return Math.max(1, Math.round(r / m) * m);
+  };
+  const rateToPos = (r) => Math.round((Math.log(Math.max(1, r)) / Math.log(RMAX)) * 1000);
+  rateEl.addEventListener('input', () => setS({ rate: posToRate(+rateEl.value) }));
+
+  const NOTES = {
+    none: 'Every request is its own batch: 100 ms each, 10 a second per GPU, 99 empty slots.',
+    full: 'Launch only when the batch is full. The best GPU time, and unbounded waits when traffic is light.',
+    wait: 'Launch when the batch is full or the oldest request has waited W — whichever comes first.',
+    greedy: 'Launch whenever a GPU is free, with whatever is waiting (up to the cap). The same as W = 0.',
+    timer: 'Every T ms each free GPU takes up to a full batch; nothing launches in between, not even a full one.',
+  };
+  const SHAPES = {
+    steady: 'random arrivals at a constant rate',
+    bursty: '2.6× for 0.6 s, then quiet for 1.4 s — same average',
+    wave: '±75% over a 20 s cycle — same average',
+    spike: '4× for 1 s every 12 s — same average',
+  };
+  const ROUTES = { rr: 'round robin', random: 'random', jsq: 'least loaded', p2c: 'best of two' };
+  function syncUI() {
+    $$('.seg[data-k]', panel).forEach((g) => {
+      const k = g.dataset.k;
+      $$('.tbtn', g).forEach((b) => b.setAttribute('aria-pressed', String(String(S[k]) === b.dataset.v)));
+    });
+    $$('input[type=range][data-k]', panel).forEach((r) => { r.value = S[r.dataset.k]; });
+    $$('input[type=checkbox][data-k]', panel).forEach((c) => { c.checked = !!S[c.dataset.k]; });
+    $$('input[type=number][data-k]', panel).forEach((f) => { if (document.activeElement !== f) f.value = S[f.dataset.k]; });
+    $$('[data-show]', panel).forEach((el) => {
+      const [k, v] = el.dataset.show.split('=');
+      el.hidden = String(S[k]) !== v;
+    });
+    rateEl.value = rateToPos(S.rate);
+    const c = cap(S);
+    $('#o-rate').textContent = `${rate(S.rate)} /s · ${Math.round((S.rate / c) * 100)}% of capacity`;
+    $('#o-W').textContent = S.W + ' ms';
+    $('#o-T').textContent = S.T + ' ms';
+    $('#o-K').textContent = `${S.K} · up to ${rate(c)} /s`;
+    $('#pol-note').textContent = NOTES[S.policy];
+    $('#traf-note').textContent = SHAPES[S.pattern] + (S.policy === 'none' ? ` · without batching ${S.K} GPU${S.K > 1 ? 's' : ''} manage only ${rate((S.K * 1000) / S.svc)} /s` : '');
+    $('#sum-pol').textContent = polName(S.policy);
+    $('#sum-traf').textContent = `${rate(S.rate)} /s ${S.pattern === 'steady' ? '' : S.pattern === 'bursty' ? 'bursts' : S.pattern}`;
+    $('#sum-gpu').textContent = `${S.K} · ${S.topo === 'shared' ? 'one queue' : ROUTES[S.route]}`;
+    $('#sum-over').textContent = [S.qcap < INF ? 'limit ' + int(S.qcap) : '', S.timeout < INF ? 'give up ' + ms(S.timeout) : '', S.shed ? 'skip' : ''].filter(Boolean).join(' · ') || 'no limits';
+    $('#sum-fail').textContent = (S.fail ? Math.round(S.fail * 100) + '% · ' : '') + (S.iso === 'bisect' ? 'split' : 'retry');
+    $('#sum-giv').textContent = `${S.B} · ${S.svc} ms · ${int(S.bytes)} ch`;
+    $$('#speed .tbtn').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === speed)));
+    $$('#scen .sc').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === scenId)));
+    say();
+  }
+  function say() {
+    const el = $('#say');
+    el.innerHTML = '';
+    el.append(document.createTextNode(sayText || 'Your own setup: every control is live. The scenarios above each reset everything.'));
+    const live = document.createElement('span');
+    live.className = 'live';
+    live.id = 'live';
+    el.append(live);
+    caption();
+  }
+
+  // scenarios
+  const scenBox = $('#scen');
+  SCEN.forEach((sc) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sc'; b.dataset.id = sc.id;
+    b.innerHTML = `<b>${sc.n}</b>`;
+    b.append(document.createTextNode(sc.name));
+    b.addEventListener('click', () => applyScenario(sc, true));
+    scenBox.append(b);
+  });
+  function applyScenario(sc, user) {
+    Object.keys(S).forEach((k) => { if (k in BASE) S[k] = BASE[k]; });
+    Object.assign(S, sc.set);
+    scenId = sc.id; sayText = sc.text;
+    speed = reduce.matches ? Math.min(sc.speed, 0.1) : sc.speed;
+    pending = (sc.at || []).map(([t, what]) => ({ t, what }));
+    restart();
+    if (user) history.replaceState(null, '', '#' + sc.id);
+  }
+  function restart() {
+    sim = new Sim(S);
+    stage.attach(sim);
+    charts.reset();
+    sweep.stale();
+    playing = true;
+    playBtn();
+    syncUI();
+  }
+
+  // transport
+  const SPEEDS = [[0.05, '0.05×'], [0.1, '0.1×'], [0.25, '0.25×'], [1, '1×'], [4, '4×']];
+  const speedBox = $('#speed');
+  SPEEDS.forEach(([v, l]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tbtn'; b.dataset.v = v; b.textContent = l;
+    b.title = v === 1 ? 'real time' : v < 1 ? `slow motion: 100 ms takes ${Math.round(100 / v)} ms` : 'fast forward';
+    b.addEventListener('click', () => { speed = v; syncUI(); });
+    speedBox.append(b);
+  });
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>';
+  function playBtn() {
+    const b = $('#b-play');
+    b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+    b.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+  $('#b-play').addEventListener('click', () => { playing = !playing; playBtn(); });
+  $('#b-reset').addEventListener('click', () => { pending = []; restart(); });
+  $('#b-burst').addEventListener('click', () => sim.burst(500));
+  $('#b-poison').addEventListener('click', () => sim.poison());
+  $('#b-crash').addEventListener('click', () => sim.crash());
+  $('.stage').addEventListener('keydown', (ev) => {
+    if (ev.key !== ' ' || /INPUT|BUTTON|SELECT|SUMMARY/.test(ev.target.tagName)) return;
+    ev.preventDefault(); playing = !playing; playBtn();
+  });
+
+  // ---------------------------------------------------------------- the picture
+  const COL = {
+    bg: '#050805', line: '#103d22', green: '#00ff41', bright: '#b4ffcd', dim: '#1e9e5c', faint: '#0f5c33',
+    amber: '#ffb000', red: '#ff5c5c', cyan: '#3ee8ff', pink: '#ff7ab8', text: '#a3e4b8',
+    slot: '#0b1f13', tray: '#1d4a2d', downSlot: '#2a0d0d',
+  };
+  const FONT = (px, w) => `${w || 400} ${px}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+  class Stage {
+    constructor(cv) {
+      this.cv = cv; this.g = cv.getContext('2d');
+      this.parts = []; this.ghosts = []; this.flash = new Map(); this.floats = [];
+      this.wall = 0; this.last429 = 0; this.lastShed = 0; this.L = null;
+    }
+    attach(s) { this.sim = s; this.parts = []; this.ghosts = []; this.floats = []; this.flash.clear(); this.relayout(); }
+    relayout() {
+      const w = Math.max(280, Math.floor(this.cv.parentNode.clientWidth || 600));
+      this.L = this.layout(w);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.cv.style.height = this.L.H + 'px';
+      this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(this.L.H * dpr);
+      this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // the biggest squares that still fit every GPU on screen
+    layout(W) {
+      const narrow = W < 560, Hmax = narrow ? 560 : 430;
+      let L = null;
+      for (let tc = narrow ? 7 : 9; tc >= 2; tc--) {
+        L = this.place(W, narrow, tc);
+        if (L.fits && L.H <= Hmax) return L;
+      }
+      return L;
+    }
+    place(W, narrow, tc) {
+      const c = this.sim.cfg, K = c.K;
+      const pad = narrow ? 8 : 14, top = narrow ? 30 : 34, gap = tc >= 6 ? 2 : 1, tp = tc + gap;
+      const trows = Math.max(1, Math.ceil(c.B / 10));
+      const TW = 10 * tp - gap, TH = trows * tp - gap;
+      const lab = narrow ? 13 : 15, gx = narrow ? 8 : 18, gy = narrow ? 10 : 14;
+      const exitW = narrow ? 20 : 58;
+      const L = { W, narrow, pad, top, tc, tp, TW, TH, trows, lab, tiles: [], lanes: [], shared: c.topo === 'shared', fits: true };
+      L.srcX = pad + (narrow ? 6 : 14);
+      L.exitX = W - pad - (narrow ? 2 : 6);
+      const H0 = narrow ? 300 : 330, cellH = lab + TH + 6 + gy;
+      if (L.shared) {
+        L.q = { x: pad + (narrow ? 30 : 84) };
+        const tx0 = L.q.x + TW + (narrow ? 26 : 70), avail = W - pad - exitW - tx0, cellW = TW + gx;
+        if (avail < TW) L.fits = false;
+        let nc = Math.max(1, Math.min(K, Math.floor((avail + gx) / cellW)));
+        const nr = Math.ceil(K / nc); nc = Math.ceil(K / nr);
+        L.H = Math.max(H0, top + nr * cellH + pad);
+        const bw = nc * cellW - gx, bh = nr * cellH - gy;
+        const x0 = tx0 + Math.max(0, Math.min(90, (avail - bw) / 2)), y0 = top + Math.max(0, (L.H - top - pad - bh) / 2);
+        for (let i = 0; i < K; i++) L.tiles.push({ x: x0 + (i % nc) * cellW, y: y0 + Math.floor(i / nc) * cellH + lab });
+        L.q.y = top + 18;
+        L.q.rows = Math.floor((L.H - pad - 14 - L.q.y) / tp);
+        if (L.q.rows < trows + 2) L.fits = false;
+        L.gpuX = x0;
+      } else {
+        L.lb = { x: pad + (narrow ? 34 : 76) };
+        const lx0 = L.lb.x + (narrow ? 16 : 40), qgap = narrow ? 5 : 10, laneW = TW + qgap + TW;
+        const avail = W - pad - exitW - lx0, cellW = laneW + gx;
+        if (avail < laneW) L.fits = false;
+        let nc = Math.max(1, Math.min(K, Math.floor((avail + gx) / cellW)));
+        const nr = Math.ceil(K / nc); nc = Math.ceil(K / nr);
+        L.H = Math.max(H0, top + nr * cellH + pad + 10);
+        const bw = nc * cellW - gx, bh = nr * cellH - gy;
+        const x0 = lx0 + Math.max(0, Math.min(90, (avail - bw) / 2)), y0 = top + Math.max(0, (L.H - top - pad - 10 - bh) / 2);
+        for (let i = 0; i < K; i++) {
+          const x = x0 + (i % nc) * cellW, y = y0 + Math.floor(i / nc) * cellH + lab;
+          L.lanes.push({ x, y, rows: trows });
+          L.tiles.push({ x: x + TW + qgap, y });
+        }
+        L.lb.y = top + (L.H - top - pad) / 2;
+        L.gpuX = x0;
+      }
+      return L;
+    }
+    // where a lane's i-th waiting request sits
+    slot(lane, i) {
+      const L = this.L, q = L.shared ? L.q : L.lanes[lane];
+      if (!q) return [L.W / 2, L.H / 2];
+      const r = Math.floor(i / 10);
+      return [q.x + (i % 10) * L.tp, q.y + Math.min(r, q.rows - 1) * L.tp];
+    }
+    tailPos(lane) {
+      const Q = this.sim.Q[lane];
+      return this.slot(lane, Q ? Math.max(0, Q.length - 1) : 0);
+    }
+    // ------------------------------------------------ what just happened
+    consume(fx) {
+      const L = this.L, now = this.wall, sp = speed;
+      const flight = Math.min(320, (0.45 * this.sim.cfg.svc) / sp);  // ms of wall time, so it lands before its batch could leave
+      let arrivals = 0;
+      for (const e of fx) {
+        if (e.k === 'arr' || e.k === 'rej') {
+          if (flight < 60 || ++arrivals > (L.narrow ? 12 : 30) || this.parts.length > 1200) continue;
+          const y0 = L.top + 8 + Math.random() * (L.H - L.top - L.pad - 16);
+          const to = e.k === 'arr' ? this.tailPos(e.a) : this.gate(e.a);
+          this.parts.push({ k: e.k, x0: L.srcX + 10, y0, x1: to[0] + (L.tc / 2), y1: to[1] + (L.tc / 2), t: now, d: e.k === 'rej' ? flight * 1.8 : flight, c: e.b ? COL.pink : e.k === 'rej' ? COL.red : COL.green, via: L.shared ? null : [L.lb.x, L.lb.y] });
+          if (e.k === 'rej' && now - this.last429 > 450) {
+            this.last429 = now;
+            this.floats.push({ x: to[0] - 4, y: to[1] - 6, t: now, d: 900, s: '429', c: COL.red });
+          }
+        } else if (e.k === 'go') {
+          if (flight < 60 || this.ghosts.length > 64) continue;
+          const lane = e.c, b = e.b, from = this.slot(lane, 0), tile = L.tiles[e.a];
+          if (!tile) continue;
+          this.ghosts.push({ k: 'go', w: e.a, bid: b.id, cols: b.items.map((it) => this.cellColor(it, 0, true)), x0: from[0], y0: from[1], x1: tile.x, y1: tile.y, t: now, d: flight * 0.9 });
+        } else if (e.k === 'done' || e.k === 'fail') {
+          const tile = L.tiles[e.a];
+          if (!tile) continue;
+          const n = e.b.items.length;
+          if (e.k === 'fail') {
+            this.flash.set(e.a, { t: now, c: COL.red, s: '✕ failed' });
+            if (flight >= 60) {
+              const to = this.slot(this.sim.shared() ? 0 : e.a, 0);
+              this.ghosts.push({ k: 'back', w: e.a, cols: e.b.items.map((it) => (it.p ? COL.pink : COL.cyan)), x0: tile.x, y0: tile.y, x1: to[0], y1: to[1], t: now, d: flight * 1.2 });
+            }
+          } else if (flight >= 60 && this.ghosts.length < 64) {
+            this.ghosts.push({ k: 'done', w: e.a, cols: e.b.items.map(() => COL.bright), x0: tile.x, y0: tile.y, x1: L.exitX - L.TW * 0.25, y1: tile.y, t: now, d: flight * 1.1 });
+            this.floats.push({ x: L.exitX, y: tile.y + L.TH / 2 + ((e.a % 4) - 1.5) * 13, t: now + flight * 0.8, d: 700, s: '+' + n, c: COL.bright, right: true });
+          }
+        } else if (e.k === 'shed') {
+          if (now - this.lastShed < 120) continue;
+          this.lastShed = now;
+          const p = this.slot(e.a, 0);
+          for (let i = 0; i < Math.min(8, e.b); i++) this.parts.push({ k: 'fall', x0: p[0] + Math.random() * L.TW, y0: p[1] + Math.random() * 6, x1: p[0] - 10 - Math.random() * 20, y1: p[1] + 30 + Math.random() * 40, t: now, d: 600, c: COL.red });
+        } else if (e.k === 'crash') {
+          const tile = L.tiles[e.a];
+          if (!tile) continue;
+          this.flash.set(e.a, { t: now, c: COL.red, s: 'crashed' });
+          for (let i = 0; i < 18; i++) {
+            const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 40;
+            this.parts.push({ k: 'fall', x0: tile.x + L.TW / 2, y0: tile.y + L.TH / 2, x1: tile.x + L.TW / 2 + Math.cos(a) * r, y1: tile.y + L.TH / 2 + Math.sin(a) * r, t: now, d: 700, c: COL.red });
+          }
+        } else if (e.k === 'up') {
+          this.flash.set(e.a, { t: now, c: COL.green, s: 'back up' });
+        }
+      }
+    }
+    gate(lane) {  // where a refused request bounces off
+      const L = this.L;
+      if (L.shared) return [L.q.x - 10, L.q.y + Math.min(L.q.rows - 1, 12) * L.tp];
+      const q = L.lanes[lane] || L.lanes[0];
+      return [q.x - 8, q.y + L.TH / 2];
+    }
+    cellColor(it, i, inBatch) {
+      const c = this.sim.cfg, age = this.sim.now - it.t0;
+      if (it.p) return COL.pink;
+      if (age > c.timeout) return COL.red;
+      if (inBatch) return it.att > 0 ? COL.cyan : COL.bright;
+      if (age > c.slo - c.svc) return COL.amber;
+      if (it.att > 0) return COL.cyan;
+      return i < (c.policy === 'none' ? 1 : c.B) ? COL.green : COL.dim;
+    }
+    // ------------------------------------------------ drawing
+    draw() {
+      const g = this.g, L = this.L, s = this.sim, c = s.cfg, now = this.wall;
+      g.clearRect(0, 0, L.W, L.H);
+      this.rects = new Map();
+      // column titles
+      g.font = FONT(L.narrow ? 10 : 11); g.textBaseline = 'alphabetic';
+      g.fillStyle = COL.dim; g.textAlign = 'left';
+      if (!L.narrow) g.fillText('callers', L.pad, L.pad + 8);
+      const queued = s.queued();
+      if (L.shared) g.fillText(L.narrow ? 'queue' : `queue · ${int(queued)}`, L.q.x, L.pad + 8);
+      else if (!L.narrow) g.fillText('balancer', L.lb.x - 26, L.pad + 8);
+      g.fillText(`GPUs · ${c.K}`, L.gpuX, L.pad + 8);
+      g.textAlign = 'right';
+      g.fillText('answers', L.exitX, L.pad + 8);
+      g.textAlign = 'left';
+      // callers: a column of terminals
+      const nT = L.narrow ? 6 : 8, span = L.H - L.top - L.pad - 10;
+      g.strokeStyle = COL.faint; g.lineWidth = 1;
+      for (let i = 0; i < nT; i++) {
+        const y = L.top + 14 + ((span - 10) * i) / (nT - 1);
+        g.strokeRect(L.srcX - 5.5, y - 3.5, 11, 8);
+      }
+      g.fillStyle = COL.text; g.font = FONT(L.narrow ? 9.5 : 11);
+      g.fillText(`${rate(c.rate)}/s`, L.pad, L.pad + (L.narrow ? 8 : 21));
+      // queues
+      if (L.shared) this.drawQueue(0, L.q, L.q.rows, true);
+      else {
+        g.strokeStyle = COL.faint; g.lineWidth = 1;
+        for (let i = 0; i < c.K; i++) {
+          const q = L.lanes[i];
+          if (!q) continue;
+          g.beginPath(); g.moveTo(L.lb.x + 6, L.lb.y); g.lineTo(q.x - 3, q.y + L.TH / 2); g.stroke();
+        }
+        // the balancer
+        g.fillStyle = COL.bg; g.strokeStyle = COL.dim; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(L.lb.x, L.lb.y - 9); g.lineTo(L.lb.x + 9, L.lb.y); g.lineTo(L.lb.x, L.lb.y + 9); g.lineTo(L.lb.x - 9, L.lb.y); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = COL.dim; g.font = FONT(9.5); g.textAlign = 'center';
+        if (!L.narrow) g.fillText(ROUTES[c.route], L.lb.x, L.lb.y + 22);
+        g.textAlign = 'left';
+        for (let i = 0; i < c.K; i++) if (L.lanes[i]) this.drawQueue(i, L.lanes[i], L.trows, false);
+      }
+      // GPUs
+      for (let i = 0; i < c.K; i++) this.drawTile(i);
+      this.flush();
+      // moving batches
+      this.ghosts = this.ghosts.filter((gh) => now - gh.t < gh.d);
+      for (const gh of this.ghosts) {
+        const p = Math.max(0, Math.min(1, (now - gh.t) / gh.d)), e = ease(p);
+        const x = gh.x0 + (gh.x1 - gh.x0) * e, y = gh.y0 + (gh.y1 - gh.y0) * e;
+        const fade = gh.k === 'done' ? 1 - Math.max(0, (p - 0.55) / 0.45) : 1;
+        g.globalAlpha = fade;
+        for (let j = 0; j < gh.cols.length; j++) this.cell(gh.cols[j], x + (j % 10) * L.tp, y + Math.floor(j / 10) * L.tp, L.tc);
+        this.flush();
+        g.globalAlpha = 1;
+      }
+      // requests in the air
+      this.parts = this.parts.filter((pt) => now - pt.t < pt.d);
+      for (const pt of this.parts) {
+        const p = Math.max(0, Math.min(1, (now - pt.t) / pt.d));
+        let x, y, a = 1;
+        if (pt.k === 'rej') {  // to the gate, then bounce back
+          const h = Math.min(1, p / 0.55), e = ease(h);
+          x = pt.x0 + (pt.x1 - pt.x0) * e; y = pt.y0 + (pt.y1 - pt.y0) * e;
+          if (p > 0.55) { const b = (p - 0.55) / 0.45; x = pt.x1 - b * 40; y = pt.y1 + b * b * 30; a = 1 - b; }
+        } else if (pt.k === 'fall') {
+          const e = ease(p);
+          x = pt.x0 + (pt.x1 - pt.x0) * e; y = pt.y0 + (pt.y1 - pt.y0) * e; a = 1 - p;
+        } else if (pt.via) {  // caller -> balancer -> lane
+          const e = ease(p), u = 1 - e;
+          x = u * u * pt.x0 + 2 * u * e * pt.via[0] + e * e * pt.x1;
+          y = u * u * pt.y0 + 2 * u * e * pt.via[1] + e * e * pt.y1;
+        } else {
+          const e = ease(p);
+          x = pt.x0 + (pt.x1 - pt.x0) * e; y = pt.y0 + (pt.y1 - pt.y0) * e;
+        }
+        g.globalAlpha = a;
+        g.fillStyle = pt.c;
+        const ps = Math.max(2, L.tc - 2);
+        g.fillRect(x - ps / 2, y - ps / 2, ps, ps);
+      }
+      g.globalAlpha = 1;
+      // little labels: 429, +100
+      this.floats = this.floats.filter((f) => now - f.t < f.d);
+      g.font = FONT(L.narrow ? 9.5 : 11, 700);
+      for (const f of this.floats) {
+        const p = (now - f.t) / f.d;
+        if (p < 0) continue;
+        g.globalAlpha = Math.max(0, 1 - p);
+        g.fillStyle = f.c; g.textAlign = f.right ? 'right' : 'left';
+        g.fillText(f.s, f.x, f.y - p * 10);
+      }
+      g.globalAlpha = 1; g.textAlign = 'left';
+    }
+    cell(col, x, y, s) {
+      let a = this.rects.get(col);
+      if (!a) { a = []; this.rects.set(col, a); }
+      a.push(x, y, s);
+    }
+    flush() {
+      const g = this.g;
+      for (const [col, a] of this.rects) {
+        g.fillStyle = col;
+        g.beginPath();
+        for (let i = 0; i < a.length; i += 3) g.rect(a[i], a[i + 1], a[i + 2], a[i + 2]);
+        g.fill();
+      }
+      this.rects.clear();
+    }
+    drawQueue(lane, q, rows, big) {
+      const g = this.g, L = this.L, s = this.sim, c = s.cfg, Q = s.Q[lane], R = s.R[lane];
+      const nextN = c.policy === 'none' ? 1 : c.B, trayRows = Math.ceil(nextN / 10);
+      // the tray: the slots of the next batch
+      g.strokeStyle = COL.tray; g.lineWidth = 1;
+      const tw = nextN < 10 ? nextN * L.tp - 1 : L.TW;
+      g.strokeRect(q.x - 2.5, q.y - 2.5, tw + 4, trayRows * L.tp + 3);
+      const vis = rows * 10, n = Q.length, show = Math.min(n, vis);
+      for (let i = 0; i < show; i++) {
+        const it = Q.at(i);
+        this.cell(this.cellColor(it, i, false), q.x + (i % 10) * L.tp, q.y + Math.floor(i / 10) * L.tp, L.tc);
+      }
+      this.flush();
+      // above the tray: how full the next batch is, and what it waits for
+      const y = q.y - 7;
+      g.font = FONT(big && !L.narrow ? 11 : 9.5);
+      g.fillStyle = COL.text; g.textAlign = 'left';
+      if (big) {
+        const label = c.policy === 'none' ? 'next: 1' : `next ${Math.min(n, nextN)}/${nextN}`;
+        g.fillText(label, q.x, y - 3);
+        this.policyBar(lane, q.x, y, L.TW);
+      } else {
+        this.policyBar(lane, q.x, q.y - 5, L.TW);
+      }
+      // retries waiting their turn (bisected halves)
+      if (R.length) {
+        let tot = 0;
+        for (let j = 0; j < R.length; j++) tot += R.at(j).items.length;
+        g.fillStyle = COL.cyan; g.font = FONT(9.5);
+        g.textAlign = 'right';
+        g.fillText(`${R.length} retr${R.length === 1 ? 'y' : 'ies'} (${tot})`, q.x - 6, q.y + 8);
+        g.textAlign = 'left';
+      }
+      // below: what doesn't fit
+      if (n > show) {
+        g.fillStyle = COL.amber; g.font = FONT(big && !L.narrow ? 11 : 9.5);
+        const yb = q.y + rows * L.tp + (big ? 11 : 10);
+        g.fillText(big && !L.narrow ? `+${int(n - show)} more · ${bytes(n * c.bytes)}` : `+${int(n - show)}`, q.x, yb);
+      }
+    }
+    policyBar(lane, x, y, w) {
+      const g = this.g, s = this.sim, c = s.cfg, Q = s.Q[lane];
+      let f = null, hot = false;
+      if (c.policy === 'wait' && Q.length) { f = Math.min(1, (s.now - Q.peek().t0) / Math.max(1, c.W)); hot = f >= 1; }
+      else if (c.policy === 'timer') { f = 1 - (s.nextTick() - s.now) / c.T; }
+      else if (c.policy === 'full') { f = Math.min(1, Q.length / c.B); hot = f >= 1; }
+      if (f === null) return;
+      g.fillStyle = COL.line; g.fillRect(x, y, w, 2);
+      g.fillStyle = hot ? COL.amber : COL.dim; g.fillRect(x, y, w * Math.max(0, Math.min(1, f)), 2);
+    }
+    drawTile(i) {
+      const g = this.g, L = this.L, s = this.sim, c = s.cfg, w = s.w[i], t = L.tiles[i];
+      if (!t) return;
+      const now = this.wall, fl = this.flash.get(i), fresh = fl && now - fl.t < 900;
+      const down = w.st === 'down';
+      // label line
+      g.font = FONT(L.narrow ? 9.5 : 11);
+      g.fillStyle = down ? COL.red : COL.dim; g.textAlign = 'left';
+      g.fillText(L.narrow ? String(i + 1) : `gpu ${i + 1}`, t.x, t.y - 5);
+      g.textAlign = 'right';
+      let right = 'idle', rc = COL.faint;
+      if (down) { right = `down ${Math.max(0, (w.upAt - s.now) / 1000).toFixed(1)} s`; rc = COL.red; }
+      else if (w.b) { right = String(w.b.items.length); rc = COL.bright; }
+      if (fresh) { right = fl.s; rc = fl.c; }
+      g.fillStyle = rc;
+      if (!L.narrow || right.length < 6) g.fillText(right, t.x + L.TW, t.y - 5);
+      g.textAlign = 'left';
+      // slots
+      const nslot = c.B;
+      const ghost = w.b && this.ghosts.some((gh) => gh.k === 'go' && gh.bid === w.b.id);
+      const slotCol = down ? COL.downSlot : COL.slot;
+      const items = w.b && !ghost ? w.b.items : null;
+      for (let j = 0; j < nslot; j++) {
+        const x = t.x + (j % 10) * L.tp, y = t.y + Math.floor(j / 10) * L.tp;
+        if (items && j < items.length) this.cell(this.cellColor(items[j], j, true), x, y, L.tc);
+        else this.cell(slotCol, x, y, L.tc);
+      }
+      this.flush();
+      // progress under the tile
+      const by = t.y + L.TH + 3;
+      g.fillStyle = COL.line; g.fillRect(t.x, by, L.TW, 2);
+      if (w.b) {
+        const p = Math.max(0, Math.min(1, (s.now - w.b.t0) / (w.b.t1 - w.b.t0)));
+        g.fillStyle = COL.amber; g.fillRect(t.x, by, L.TW * p, 2);
+      }
+      if (fresh) {
+        g.globalAlpha = 1 - (now - fl.t) / 900;
+        g.strokeStyle = fl.c; g.lineWidth = 2;
+        g.strokeRect(t.x - 3, t.y - 3, L.TW + 6, L.TH + 6);
+        g.globalAlpha = 1;
+      }
+    }
+  }
+  const stage = new Stage($('#cv'));
+  stage.attach(sim);
+
+  // ---------------------------------------------------------------- live numbers
+  const TILES = [
+    ['ans', 'answered'], ['p50', 'p50 latency'], ['p99', 'p99 latency'], ['slo', 'within target'], ['fill', 'batch fill'],
+    ['util', 'GPU busy'], ['q', 'waiting now'], ['lost', 'lost'], ['gpu', 'GPU·s per 1k answers'], ['wait', 'wait for a batch'],
+  ];
+  const tileBox = $('#tiles'), T = {};
+  TILES.forEach(([k, l]) => {
+    const d = document.createElement('div');
+    d.className = 'tile';
+    d.innerHTML = `<span class="l">${l}</span><span class="v">—</span><span class="s">&nbsp;</span>`;
+    tileBox.append(d);
+    T[k] = { v: $('.v', d), s: $('.s', d) };
+  });
+  function put(k, v, s, cls) {
+    T[k].v.textContent = v;
+    T[k].v.className = 'v' + (cls ? ' ' + cls : '');
+    T[k].s.textContent = s || '\u00a0';
+  }
+  let M = null;
+  function updateTiles() {
+    const c = sim.cfg;
+    $('#clock').innerHTML = `t = <b>${(sim.now / 1000).toFixed(1)} s</b>`;
+    if (sim.now < 300) {
+      TILES.forEach(([k]) => put(k, '—', k === 'ans' ? 'warming up' : ''));
+      M = null; caption(); const el = $('#live'); if (el) el.textContent = 'warming up…';
+      return;
+    }
+    const m = (M = sim.metrics(statWin()));
+    put('ans', rate(m.answered) + ' /s', `of ${rate(m.offered)} /s offered`);
+    put('p50', ms(m.p50), `mean ${ms(m.mean)}`);
+    const p99ok = ok(m.p99) && m.p99 <= c.slo;
+    put('p99', ms(m.p99), ok(m.p99) ? (p99ok ? `✓ target ${ms(c.slo)}` : `✕ target ${ms(c.slo)}`) : 'no answers yet', ok(m.p99) ? (p99ok ? 'ok' : 'no') : '');
+    put('slo', pct(m.inSlo), 'of finished requests');
+    put('fill', pct(m.fill), ok(m.avgBatch) ? `${m.avgBatch.toFixed(m.avgBatch < 10 ? 1 : 0)} per batch of ${c.B}` : '');
+    put('util', pct(m.util), `of ${c.K} GPU${c.K > 1 ? 's' : ''}`);
+    const q = sim.queued(), work = (q / cap(c)) * 1000;
+    put('q', int(q), `${bytes(q * c.bytes)} · ${ms(work)} work`);
+    const lost = m.rejected + m.shed + m.late + m.errors;
+    const parts = [];
+    if (m.rejected) parts.push(`refused ${rate(m.rejected)}`);
+    if (m.shed || m.late) parts.push(`gave up ${rate(m.shed + m.late)}`);
+    if (m.errors) parts.push(`errors ${rate(m.errors)}`);
+    put('lost', rate(lost) + ' /s', parts.join(' · ') || 'none', lost > 0 ? 'no' : '');
+    put('gpu', ok(m.gpuPerK) ? m.gpuPerK.toFixed(m.gpuPerK >= 10 ? 0 : 2) : '—', `${(c.svc / c.B).toFixed(2)} is the floor`);
+    put('wait', ms(m.wait), `then ${ms(c.svc)} on a GPU`);
+    caption();
+  }
+  function caption() {
+    const el = $('#live');
+    if (!el || !M) return;
+    const m = M, c = sim.cfg, cp = cap(c), msgs = [];
+    const st = sim.stats;
+    let growth = 0;
+    if (st.ns > 60) {
+      const a = st.sq[(st.ns - 1) % st.SC], b = st.sq[(st.ns - 41) % st.SC];
+      growth = (a - b) / 2;
+    }
+    const down = sim.w.slice(0, c.K).filter((w) => w.st === 'down').length;
+    if (sim.now < 600) msgs.push('warming up…');
+    else {
+      if (growth > Math.max(20, 0.03 * m.offered) && m.offered > 0.98 * cp * (1 - down / c.K)) msgs.push(`over capacity: the queue grows ~${int(growth)} a second`);
+      if (ok(m.avgBatch)) msgs.push(`batches leave ${pct(m.fill)} full every ${ms((1000 / Math.max(1e-9, m.batches)) * c.K)} per GPU`);
+      if (ok(m.wait)) msgs.push(`requests wait ${ms(m.wait)}, then ${ms(c.svc)} on a GPU`);
+      if (m.rejected > 0) msgs.push(`${rate(m.rejected)}/s refused`);
+      if (m.late > 0) msgs.push(`${rate(m.late)}/s answered after the caller left`);
+      if (m.shed > 0) msgs.push(`${rate(m.shed)}/s dropped unanswered`);
+      if (m.errors > 0) msgs.push(`${rate(m.errors)}/s errors`);
+      if (down) msgs.push(`${down} GPU${down > 1 ? 's' : ''} down`);
+    }
+    el.textContent = msgs.join(' · ');
+  }
+
+  // ---------------------------------------------------------------- live charts
+  const CH = { grid: '#12281a', axis: '#1d4a2d', muted: '#6f9a7f', s1: '#3987e5', good: '#0ca30c', critical: '#d03b3b', ink: '#f0efec' };
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    const e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
+  }
+  function prep(cv) {
+    const w = Math.max(100, cv.clientWidth), h = cv.clientHeight || 150, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    return { g, w, h };
+  }
+  function yAxis(g, P, ymax, fmt) {
+    g.font = FONT(10); g.fillStyle = CH.muted; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const v = (ymax * k) / 4, y = P.y1 - (P.y1 - P.y0) * (k / 4);
+      g.fillStyle = CH.grid; g.fillRect(P.x0, Math.round(y) + 0.5, P.x1 - P.x0, 1);
+      if (k % 2 === 0) { g.fillStyle = CH.muted; g.fillText(fmt(v), P.x0 - 5, y); }
+    }
+    g.fillStyle = CH.axis; g.fillRect(P.x0, P.y1, P.x1 - P.x0, 1);
+  }
+  function xTime(g, P, span) {
+    g.font = FONT(10); g.fillStyle = CH.muted; g.textAlign = 'center'; g.textBaseline = 'top';
+    const step = span > 10000 ? 5000 : span > 5000 ? 2000 : 1000;
+    for (let s = 0; s <= span; s += step) {
+      const x = P.x1 - (P.x1 - P.x0) * (s / span);
+      g.fillText(s === 0 ? 'now' : `−${s / 1000} s`, Math.max(P.x0 + 10, Math.min(P.x1 - 10, x)), P.y1 + 4);
+    }
+  }
+  const ymsFmt = (v) => (v >= 1000 ? +(v / 1000).toFixed(v >= 10000 ? 0 : 1) + ' s' : Math.round(v) + '');
+  function tipAt(box, x, y, html) {
+    const tip = $('.tip', box);
+    if (!html) { tip.style.display = 'none'; return; }
+    tip.innerHTML = html;
+    tip.style.display = 'block';
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = Math.max(4, Math.min(bw - tw - 4, x + 12)) + 'px';
+    tip.style.top = Math.max(0, y - 10) + 'px';
+  }
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const charts = {
+    span: 20000, hover: { lat: null, q: null, h: null },
+    setSpan() {
+      const sp = chartWin();
+      if (sp === this.span) return;
+      this.span = sp;
+      $$('#ch-lat h4 span, #ch-q h4 span').forEach((e) => { e.textContent = `· last ${+(sp / 1000).toFixed(1)} s`; });
+    },
+    reset() { this.hover = { lat: null, q: null, h: null }; $$('.chart .tip').forEach((t) => { t.style.display = 'none'; }); },
+    batches() {  // batches that ended in the window
+      const st = sim.stats, now = sim.now, from = now - this.span, out = [];
+      for (let j = st.nb - 1; j >= 0 && j >= st.nb - st.BC; j--) {
+        const i = j & (st.BC - 1);
+        if (st.be[i] < from) break;
+        out.push(i);
+      }
+      return out;
+    },
+    drawLat() {
+      const box = $('#ch-lat'), cv = $('canvas', box), { g, w, h } = prep(cv), st = sim.stats, c = sim.cfg;
+      const P = { x0: 40, x1: w - 6, y0: 8, y1: h - 18 };
+      const idx = this.batches();
+      let hi = c.slo * 1.25;
+      for (const i of idx) hi = Math.max(hi, st.bmax[i]);
+      const ymax = niceMax(Math.min(hi, 600000));
+      yAxis(g, P, ymax, ymsFmt); xTime(g, P, this.span);
+      const X = (t) => P.x1 - ((sim.now - t) / this.span) * (P.x1 - P.x0), Y = (v) => P.y1 - (Math.min(v, ymax) / ymax) * (P.y1 - P.y0);
+      // the target
+      g.strokeStyle = CH.muted; g.setLineDash([4, 4]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(P.x0, Math.round(Y(c.slo)) + 0.5); g.lineTo(P.x1, Math.round(Y(c.slo)) + 0.5); g.stroke(); g.setLineDash([]);
+      g.lineWidth = idx.length > 400 ? 1 : 2; g.lineCap = 'round';
+      for (const want of [true, false]) {
+        g.strokeStyle = want ? CH.good : CH.critical;
+        g.beginPath();
+        for (const i of idx) {
+          const good = st.bok[i] && st.bmax[i] <= c.slo;
+          if (good !== want) continue;
+          const x = X(st.be[i]);
+          if (st.bok[i]) { g.moveTo(x, Y(st.bmin[i])); g.lineTo(x, Math.min(Y(st.bmin[i]) - 0.5, Y(st.bmax[i]))); }
+          else { const y = Y(st.bmax[i]); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y + 3); g.moveTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); }
+        }
+        g.stroke();
+      }
+      g.font = FONT(10); g.fillStyle = CH.muted; g.textAlign = 'left'; g.textBaseline = 'bottom';
+      g.fillText(`target ${ms(c.slo)}`, P.x0 + 4, Y(c.slo) - 2);
+      const hv = this.hover.lat;
+      if (hv && idx.length) {
+        let best = -1, bd = 10;
+        for (const i of idx) { const d = Math.abs(X(st.be[i]) - hv.x); if (d < bd) { bd = d; best = i; } }
+        if (best >= 0) {
+          const x = X(st.be[best]);
+          g.fillStyle = CH.axis; g.fillRect(Math.round(x), P.y0, 1, P.y1 - P.y0);
+          tipAt(box, hv.x, hv.y, `<b>${ms(st.bmin[best])} – ${ms(st.bmax[best])}</b><br>${st.bn[best]} requests on GPU ${st.bw[best] + 1}${st.bok[best] ? '' : ' · <b>failed</b>'}<br>${((sim.now - st.be[best]) / 1000).toFixed(1)} s ago`);
+        } else tipAt(box, 0, 0, null);
+      }
+    },
+    drawQ() {
+      const box = $('#ch-q'), cv = $('canvas', box), { g, w, h } = prep(cv), st = sim.stats, c = sim.cfg;
+      const P = { x0: 40, x1: w - 6, y0: 8, y1: h - 18 }, now = sim.now, from = now - this.span;
+      const pts = [];
+      for (let j = st.ns - 1; j >= 0 && j >= st.ns - st.SC; j--) {
+        const i = j % st.SC;
+        if (st.st[i] < from) break;
+        pts.push(i);
+      }
+      pts.reverse();
+      let hi = 10;
+      for (const i of pts) hi = Math.max(hi, st.sq[i]);
+      if (c.qcap < INF) hi = Math.max(hi, c.qcap * 1.1);
+      const ymax = niceMax(hi);
+      const fmt = (v) => (v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v) + '');
+      yAxis(g, P, ymax, fmt); xTime(g, P, this.span);
+      const X = (t) => P.x1 - ((now - t) / this.span) * (P.x1 - P.x0), Y = (v) => P.y1 - (Math.min(v, ymax) / ymax) * (P.y1 - P.y0);
+      if (pts.length > 1) {
+        g.beginPath();
+        g.moveTo(X(st.st[pts[0]]), P.y1);
+        for (const i of pts) g.lineTo(X(st.st[i]), Y(st.sq[i]));
+        g.lineTo(X(st.st[pts[pts.length - 1]]), P.y1);
+        g.closePath();
+        g.fillStyle = 'rgba(57,135,229,.12)'; g.fill();
+        g.beginPath();
+        pts.forEach((i, k) => (k ? g.lineTo(X(st.st[i]), Y(st.sq[i])) : g.moveTo(X(st.st[i]), Y(st.sq[i]))));
+        g.strokeStyle = CH.s1; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+      }
+      if (c.qcap < INF) {
+        g.strokeStyle = CH.muted; g.setLineDash([4, 4]); g.lineWidth = 1;
+        g.beginPath(); g.moveTo(P.x0, Math.round(Y(c.qcap)) + 0.5); g.lineTo(P.x1, Math.round(Y(c.qcap)) + 0.5); g.stroke(); g.setLineDash([]);
+      }
+      const hv = this.hover.q;
+      if (hv && pts.length) {
+        let best = pts[0], bd = INF;
+        for (const i of pts) { const d = Math.abs(X(st.st[i]) - hv.x); if (d < bd) { bd = d; best = i; } }
+        const x = X(st.st[best]);
+        g.fillStyle = CH.axis; g.fillRect(Math.round(x), P.y0, 1, P.y1 - P.y0);
+        g.fillStyle = CH.s1; g.beginPath(); g.arc(x, Y(st.sq[best]), 4, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#050805'; g.lineWidth = 2; g.stroke();
+        tipAt(box, hv.x, hv.y, `<b>${int(st.sq[best])}</b> waiting<br><b>${int(st.sf[best])}</b> on GPUs<br>${((now - st.st[best]) / 1000).toFixed(1)} s ago`);
+      }
+    },
+    drawH() {
+      const box = $('#ch-h'), cv = $('canvas', box), { g, w, h } = prep(cv), st = sim.stats, c = sim.cfg;
+      const P = { x0: 34, x1: w - 6, y0: 8, y1: h - 18 };
+      const nb = 10, bins = new Array(nb).fill(0), width = Math.max(1, c.B / nb);
+      let n = 0;
+      for (let j = st.nb - 1; j >= 0 && j >= st.nb - 200; j--) {
+        const i = j & (st.BC - 1);
+        bins[Math.min(nb - 1, Math.floor((st.bn[i] - 1) / width))]++; n++;
+      }
+      const ymax = niceMax(Math.max(4, ...bins));
+      yAxis(g, P, ymax, (v) => Math.round(v) + '');
+      const slot = (P.x1 - P.x0) / nb, bw = Math.min(24, slot - 2);
+      g.font = FONT(10); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = CH.muted;
+      for (let k = 0; k < nb; k++) {
+        const x = P.x0 + k * slot + (slot - bw) / 2, bh = (bins[k] / ymax) * (P.y1 - P.y0);
+        if (bh > 0) {
+          const r = Math.min(4, bh, bw / 2);
+          g.fillStyle = this.hover.h === k ? '#5598e7' : CH.s1;
+          g.beginPath();
+          g.moveTo(x, P.y1); g.lineTo(x, P.y1 - bh + r); g.quadraticCurveTo(x, P.y1 - bh, x + r, P.y1 - bh);
+          g.lineTo(x + bw - r, P.y1 - bh); g.quadraticCurveTo(x + bw, P.y1 - bh, x + bw, P.y1 - bh + r); g.lineTo(x + bw, P.y1); g.closePath(); g.fill();
+        }
+      }
+      g.fillStyle = CH.muted;
+      g.fillText('1', P.x0 + slot / 2, P.y1 + 4);
+      g.fillText(String(Math.round(c.B / 2)), P.x0 + slot * (nb / 2), P.y1 + 4);
+      g.fillText(String(c.B), P.x1 - slot / 2, P.y1 + 4);
+      if (this.hover.h !== null && n) {
+        const k = this.hover.h, lo = Math.floor(k * width) + 1, hi = Math.floor((k + 1) * width);
+        tipAt(box, this.hover.hx, this.hover.hy, `<b>${bins[k]}</b> batch${bins[k] === 1 ? '' : 'es'}<br>with ${lo === hi ? lo : lo + '–' + hi} requests`);
+      } else if (this.hover.h !== null) tipAt(box, 0, 0, null);
+      this.binP = { P, slot };
+    },
+    draw() { this.setSpan(); this.drawLat(); this.drawQ(); this.drawH(); },
+  };
+  [['#ch-lat', 'lat'], ['#ch-q', 'q']].forEach(([sel, k]) => {
+    const box = $(sel), cv = $('canvas', box);
+    cv.addEventListener('pointermove', (ev) => { const r = cv.getBoundingClientRect(); charts.hover[k] = { x: ev.clientX - r.left, y: ev.clientY - r.top }; });
+    cv.addEventListener('pointerleave', () => { charts.hover[k] = null; tipAt(box, 0, 0, null); });
+  });
+  (function () {
+    const box = $('#ch-h'), cv = $('canvas', box);
+    cv.addEventListener('pointermove', (ev) => {
+      const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, bp = charts.binP;
+      if (!bp) return;
+      const k = Math.floor((x - bp.P.x0) / bp.slot);
+      charts.hover.h = k >= 0 && k < 10 ? k : null;
+      charts.hover.hx = x; charts.hover.hy = ev.clientY - r.top;
+      if (charts.hover.h === null) tipAt(box, 0, 0, null);
+    });
+    cv.addEventListener('pointerleave', () => { charts.hover.h = null; tipAt(box, 0, 0, null); });
+  })();
+
+  // ---------------------------------------------------------------- the sweep
+  const LOADS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2];
+  const METRICS = [
+    ['p99', 'p99 latency', 'log'], ['p50', 'p50 latency', 'log'], ['fill', 'batch fill', 'pct'],
+    ['util', 'GPU busy', 'pct'], ['gpuPerK', 'GPU·s per 1k', 'logn'], ['good', 'answered', 'pct'],
+  ];
+  const sweep = {
+    res: null, cfg: null, metric: 'p99', running: false, job: 0, isStale: true, table: false, hoverI: null,
+    stale() {
+      if (!this.res) return;
+      if (!this.isStale) { this.isStale = true; this.status(); }
+    },
+    status(text) {
+      $('#sw-status').textContent = text || (this.running ? '' : this.res ? (this.isStale ? 'settings changed since this run' : '') : 'not run yet');
+      $('#sw-run').textContent = this.res ? 'run again' : 'run';
+    },
+    run() {
+      const job = ++this.job, cfg = Object.assign({}, S), K0 = cap(cfg);
+      const res = {};
+      POLICIES.forEach(([p]) => { res[p] = new Array(LOADS.length).fill(null); });
+      const tasks = [];
+      LOADS.forEach((ld, li) => POLICIES.forEach(([p]) => tasks.push([p, li, ld])));
+      this.running = true; this.res = res; this.cfg = cfg; this.isStale = false;
+      let k = 0;
+      const step = () => {
+        if (job !== this.job) return;
+        const t0 = performance.now();
+        while (k < tasks.length && performance.now() - t0 < 24) {
+          const [p, li, ld] = tasks[k++];
+          const m = measure(Object.assign({}, cfg, { policy: p, rate: ld * K0 }), 2000, 10000);
+          m.good = m.offered ? m.answered / m.offered : NaN;
+          res[p][li] = m;
+        }
+        this.status(k < tasks.length ? `running ${k}/${tasks.length}…` : '');
+        this.draw();
+        if (k < tasks.length) setTimeout(step, 0);
+        else { this.running = false; this.status(); this.read(); }
+      };
+      step();
+    },
+    val(m, key) {
+      if (!m) return NaN;
+      const v = m[key];
+      return ok(v) ? v : NaN;
+    },
+    draw() {
+      const svg = $('#swsvg'), W = Math.max(300, Math.round(svg.parentNode.clientWidth - 12)), narrow = W < 560;
+      const H = narrow ? 290 : 340, P = { x0: narrow ? 46 : 64, x1: W - (narrow ? 10 : 20), y0: 14, y1: H - 40 };
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('width', W); svg.setAttribute('height', H);
+      const mt = METRICS.find((x) => x[0] === this.metric), cfg = this.cfg || S;
+      const el = (tag, a, txt) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; svg.appendChild(e); return e; };
+      svg.textContent = '';
+      const X = (ld) => P.x0 + ((ld - 0) / 1.2) * (P.x1 - P.x0);
+      let lo, hi, Y, ticks, fmt;
+      if (mt[2] === 'pct') {
+        lo = 0; hi = 1; Y = (v) => P.y1 - (Math.max(0, Math.min(1, v))) * (P.y1 - P.y0);
+        ticks = [0, 0.25, 0.5, 0.75, 1]; fmt = (v) => Math.round(v * 100) + '%';
+      } else {
+        if (mt[2] === 'log') { lo = Math.max(1, cfg.svc * 0.8); hi = 30000; ticks = [100, 200, 500, 1000, 2000, 5000, 10000, 30000].filter((t) => t >= lo); fmt = ymsFmt; }
+        else { lo = Math.max(0.1, (cfg.svc / cfg.B) * 0.8); hi = Math.max(200, cfg.svc * 2); ticks = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].filter((t) => t >= lo); fmt = (v) => String(v); }
+        const L0 = Math.log(lo), L1 = Math.log(hi);
+        Y = (v) => P.y1 - ((Math.log(Math.max(lo, Math.min(hi, v))) - L0) / (L1 - L0)) * (P.y1 - P.y0);
+      }
+      // over capacity
+      el('rect', { x: X(1), y: P.y0, width: P.x1 - X(1), height: P.y1 - P.y0, fill: '#0d1a10' });
+      el('text', { x: P.x1 - 4, y: P.y0 + 14, fill: CH.muted, 'font-size': 11, 'text-anchor': 'end' }, 'over capacity');
+      ticks.forEach((t) => {
+        const y = Y(t);
+        el('line', { x1: P.x0, x2: P.x1, y1: y, y2: y, stroke: CH.grid, 'stroke-width': 1 });
+        el('text', { x: P.x0 - 8, y: y + 4, fill: CH.muted, 'font-size': 11, 'text-anchor': 'end' }, fmt(t));
+      });
+      el('text', { x: (P.x0 + P.x1) / 2, y: H - 4, fill: CH.muted, 'font-size': 11, 'text-anchor': 'middle' }, narrow ? `load, % of ${rate(cap(cfg))}/s` : `offered load, % of capacity (${rate(cap(cfg))} /s)`);
+      const xt = narrow ? [0, 0.4, 0.8, 1.2] : [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2];
+      xt.forEach((ld, k) => {
+        el('text', { x: X(ld), y: P.y1 + 18, fill: CH.muted, 'font-size': 11, 'text-anchor': k === 0 ? 'start' : k === xt.length - 1 ? 'end' : 'middle' }, Math.round(ld * 100) + '%');
+      });
+      el('line', { x1: P.x0, x2: P.x1, y1: P.y1, y2: P.y1, stroke: CH.axis, 'stroke-width': 1 });
+      if (mt[2] !== 'pct' && this.metric !== 'gpuPerK') {
+        const y = Y(cfg.slo);
+        el('line', { x1: P.x0, x2: P.x1, y1: y, y2: y, stroke: CH.muted, 'stroke-width': 1, 'stroke-dasharray': '4 4' });
+        el('text', { x: P.x0 + 4, y: y - 5, fill: CH.muted, 'font-size': 11 }, `target ${ms(cfg.slo)}`);
+      }
+      // where you are
+      const here = S.rate / cap(cfg);
+      if (here <= 1.2) {
+        el('line', { x1: X(here), x2: X(here), y1: P.y0, y2: P.y1, stroke: '#a3e4b8', 'stroke-width': 1, opacity: 0.55 });
+        el('text', { x: X(here) + 4, y: P.y1 - 6, fill: CH.muted, 'font-size': 11 }, 'your load');
+      }
+      if (!this.res) return;
+      const order = POLICIES.map((p) => p[0]).sort((a, b) => (a === S.policy) - (b === S.policy));  // yours on top
+      order.forEach((p) => {
+        const col = POLICIES.find((x) => x[0] === p)[3];
+        let d = '', pen = false;
+        LOADS.forEach((ld, li) => {
+          const v = this.val(this.res[p][li], this.metric);
+          if (!ok(v)) { pen = false; return; }
+          d += (pen ? 'L' : 'M') + X(ld).toFixed(1) + ' ' + Y(v).toFixed(1);
+          pen = true;
+        });
+        if (d) el('path', { d, fill: 'none', stroke: col, 'stroke-width': p === S.policy ? 3 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+      });
+      if (this.hoverI !== null) {
+        const li = this.hoverI, x = X(LOADS[li]);
+        el('line', { x1: x, x2: x, y1: P.y0, y2: P.y1, stroke: CH.axis, 'stroke-width': 1 });
+        POLICIES.forEach(([p, , , col]) => {
+          const v = this.val(this.res[p][li], this.metric);
+          if (ok(v)) el('circle', { cx: x, cy: Y(v), r: 4, fill: col, stroke: '#050805', 'stroke-width': 2 });
+        });
+      }
+      this.geo = { P, X, W };
+    },
+    fmtV(v) {
+      if (!ok(v)) return '—';
+      const mt = METRICS.find((x) => x[0] === this.metric);
+      if (mt[2] === 'pct') return pct(v);
+      if (mt[2] === 'log') return v >= 30000 ? '> 30 s' : ms(v);
+      return v.toFixed(v >= 10 ? 0 : 2);
+    },
+    tip(ev) {
+      if (!this.res || !this.geo) return;
+      const svg = $('#swsvg'), r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * (this.geo.W / r.width);
+      let best = 0, bd = INF;
+      LOADS.forEach((ld, li) => { const d = Math.abs(this.geo.X(ld) - sx); if (d < bd) { bd = d; best = li; } });
+      this.hoverI = best;
+      this.draw();
+      const mt = METRICS.find((x) => x[0] === this.metric);
+      let html = `<b>${Math.round(LOADS[best] * 100)}% load</b> · ${rate(LOADS[best] * cap(this.cfg))} /s<br>`;
+      POLICIES.forEach(([p, name, , col]) => {
+        html += `<span class="r"><i style="background:${col}"></i><b>${this.fmtV(this.val(this.res[p][best], this.metric))}</b>&nbsp;${esc(p === 'wait' ? `${this.cfg.B} or ${this.cfg.W} ms` : p === 'timer' ? `every ${this.cfg.T} ms` : name)}</span>`;
+      });
+      const tip = $('#sw-tip');
+      tip.innerHTML = html + `<span style="color:var(--muted)">${mt[1]}</span>`;
+      tip.style.display = 'block';
+      const bx = ev.clientX - r.left, bw = svg.parentNode.clientWidth, tw = tip.offsetWidth;
+      tip.style.left = (bx + 14 + tw > bw ? bx - tw - 14 : bx + 14) + 'px';
+      tip.style.top = Math.max(0, ev.clientY - r.top - 30) + 'px';
+    },
+    untip() { this.hoverI = null; $('#sw-tip').style.display = 'none'; this.draw(); },
+    key() {
+      const box = $('#sw-key');
+      box.innerHTML = '';
+      POLICIES.forEach(([p, name, , col]) => {
+        const s = document.createElement('span');
+        if (p === S.policy) s.className = 'cur';
+        s.innerHTML = `<i style="background:${col}"></i>`;
+        s.append(document.createTextNode(p === 'wait' ? `${S.B} or ${S.W} ms` : p === 'timer' ? `every ${S.T} ms` : name));
+        box.append(s);
+      });
+    },
+    renderTable() {
+      const box = $('#sw-tablebox');
+      box.hidden = !this.table;
+      if (!this.table || !this.res) { box.innerHTML = ''; return; }
+      let h = `<table><tr><th>${esc(METRICS.find((x) => x[0] === this.metric)[1])}</th>` + LOADS.map((l) => `<th>${Math.round(l * 100)}%</th>`).join('') + '</tr>';
+      POLICIES.forEach(([p, name]) => {
+        h += `<tr><td>${esc(p === 'wait' ? `${this.cfg.B} or ${this.cfg.W} ms` : p === 'timer' ? `every ${this.cfg.T} ms` : name)}</td>` + LOADS.map((l, li) => `<td>${this.fmtV(this.val(this.res[p][li], this.metric))}</td>`).join('') + '</tr>';
+      });
+      box.innerHTML = h + '</table>';
+    },
+    read() {
+      const el = $('#sw-read');
+      if (!this.res) { el.textContent = ''; return; }
+      const c = this.cfg, here = S.rate / cap(c);
+      let li = 0, bd = INF;
+      LOADS.forEach((l, i) => { const d = Math.abs(l - here); if (d < bd) { bd = d; li = i; } });
+      const rows = POLICIES.map(([p, name]) => ({ p, name: p === 'wait' ? `${c.B} or ${c.W} ms` : p === 'timer' ? `every ${c.T} ms` : name, m: this.res[p][li] }));
+      const lat = rows.filter((r) => r.m && ok(r.m.p99) && r.m.good > 0.97).sort((a, b) => a.m.p99 - b.m.p99);
+      const gpu = rows.filter((r) => r.m && ok(r.m.gpuPerK) && r.m.good > 0.97).sort((a, b) => a.m.gpuPerK - b.m.gpuPerK);
+      const names = (xs) => { const q = xs.map((r) => `“${r.name}”`); return q.length > 1 ? q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1] : q[0]; };
+      let t = `Near your load (${Math.round(LOADS[li] * 100)}% of capacity): `;
+      if (!lat.length) t += 'no policy keeps up — every one loses requests. Add GPUs or limit the queue.';
+      else {
+        const best = lat.filter((r) => r.m.p99 <= lat[0].m.p99 * 1.04);
+        const cheap = gpu.filter((r) => r.m.gpuPerK <= gpu[0].m.gpuPerK * 1.04);
+        t += `the lowest p99 is ${ms(lat[0].m.p99)}, from ${names(best)}`;
+        if (cheap.length) {
+          if (cheap.every((r) => best.some((b) => b.p === r.p))) t += best.length > 1 ? ', which also cost the least GPU time' : ', which also costs the least GPU time';
+          else t += `; the least GPU time is ${cheap[0].m.gpuPerK.toFixed(2)} GPU·s per 1,000 answers, from ${names(cheap)}`;
+        }
+        t += '.';
+        const lost = rows.filter((r) => r.m && r.m.good <= 0.97).map((r) => `“${r.name}”`);
+        if (lost.length) t += ` ${lost.join(lost.length > 2 ? ', ' : ' and ')} can’t keep up here.`;
+      }
+      el.textContent = t;
+    },
+  };
+  const swm = $('#sw-metric');
+  METRICS.forEach(([k, l]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tbtn'; b.dataset.v = k; b.textContent = l;
+    b.addEventListener('click', () => { sweep.metric = k; $$('.tbtn', swm).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === k))); sweep.draw(); sweep.renderTable(); });
+    swm.append(b);
+  });
+  $$('.tbtn', swm).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === sweep.metric)));
+  $('#sw-run').addEventListener('click', () => sweep.run());
+  $('#sw-tab').addEventListener('click', (ev) => { sweep.table = !sweep.table; ev.currentTarget.setAttribute('aria-pressed', String(sweep.table)); sweep.renderTable(); });
+  const swsvg = $('#swsvg');
+  swsvg.addEventListener('pointermove', (ev) => sweep.tip(ev));
+  swsvg.addEventListener('pointerleave', () => sweep.untip());
+  const origDraw = sweep.draw.bind(sweep);
+  sweep.draw = function () { origDraw(); this.key(); if (!this.running) this.renderTable(); };
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((ents) => {
+      if (ents.some((e) => e.isIntersecting) && !sweep.res && !sweep.running) { sweep.run(); io.disconnect(); }
+    }, { rootMargin: '200px' });
+    io.observe($('#sweep'));
+  }
+  sweep.draw(); sweep.status();
+  if ('ResizeObserver' in window) {
+    let sw = 0;
+    new ResizeObserver(() => { const w = $('.sw-body').clientWidth; if (w !== sw) { sw = w; sweep.draw(); } }).observe($('.sw-body'));
+  }
+
+  // ---------------------------------------------------------------- the rest of the page
+  // a fleet calculator inside "the numbers"
+  (function () {
+    const box = $('#calc');
+    box.innerHTML = 'Peak <label class="num"><input type="number" id="c-peak" value="20000" min="1" max="100000000" step="100" aria-label="Peak requests per second"> /s</label> at <label class="num"><input type="number" id="c-util" value="70" min="5" max="100" step="5" aria-label="Target utilization in percent"> %</label> → <b class="k" id="c-out"></b>';
+    const f = () => {
+      const peak = Math.max(1, +$('#c-peak').value || 1), u = Math.max(5, Math.min(100, +$('#c-util').value || 70)) / 100;
+      const per = (S.B * 1000) / S.svc;
+      $('#c-out').textContent = `${int(Math.ceil(peak / (per * u)))} GPUs, ${bytes(peak * S.bytes)}/s in`;
+    };
+    $$('input', box).forEach((i) => i.addEventListener('input', f));
+    f();
+  })();
+  // the budget bar: labels only where they fit
+  function fitBudget() {
+    $$('.budget span').forEach((sp) => {
+      if (!sp.dataset.l) sp.dataset.l = sp.textContent;
+      sp.textContent = sp.dataset.l;
+      if (sp.scrollWidth > sp.clientWidth + 1) sp.textContent = '';
+    });
+  }
+  // the section bar follows the scroll
+  if ('IntersectionObserver' in window) {
+    const links = $$('.jump a'), secs = links.map((a) => $(a.getAttribute('href')));
+    const io = new IntersectionObserver(() => {
+      let cur = 0;
+      secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top < window.innerHeight * 0.35) cur = i; });
+      links.forEach((a, i) => a.classList.toggle('on', i === cur));
+    }, { threshold: [0, 0.25, 0.5, 1] });
+    secs.forEach((s) => s && io.observe(s));
+  }
+  // the lab only runs while you can see it
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((ents) => { shown = ents[ents.length - 1].isIntersecting; }, { rootMargin: '120px' }).observe($('.stage'));
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) last = 0; });
+  if (window.innerWidth < 720) $$('details[data-fold]').forEach((d) => { d.open = false; });
+  if ('ResizeObserver' in window) {
+    let rw = 0;
+    new ResizeObserver(() => {
+      const w = $('.cvwrap').clientWidth;
+      if (w !== rw) { rw = w; stage.relayout(); }
+      fitBudget();
+    }).observe($('.cvwrap'));
+  }
+  fitBudget();
+
+  // the C++ listing
+  (function () {
+    const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline nullptr private public try catch throw operator this'.split(' '));
+    const TY = new Set('int long bool char double float void size_t vector string deque mutex condition_variable thread future promise function atomic exception runtime_error lock_guard unique_lock chrono milliseconds Clock Request Batcher Model time_point duration future_status exception_ptr'.split(' '));
+    function hl(line) {
+      if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
+      const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\w*\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
+      let out = '', m;
+      while ((m = re.exec(line))) {
+        const t = m[0];
+        let c = '';
+        if (t.startsWith('//')) c = 't-cm';
+        else if (t[0] === '"' || t[0] === "'") c = 't-st';
+        else if (/^\d/.test(t)) c = 't-nu';
+        else if (/^[A-Za-z_]/.test(t)) {
+          if (KW.has(t)) c = 't-kw';
+          else if (TY.has(t)) c = 't-ty';
+          else if (/^\s*\(/.test(line.slice(re.lastIndex))) c = 't-fn';
+        }
+        out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
+      }
+      return out;
+    }
+    function copyText(text, btn) {
+      const done = () => { const o = btn.textContent; btn.textContent = 'copied'; setTimeout(() => { btn.textContent = o; }, 1400); };
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'absolute'; ta.style.left = '-9999px';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) { /* nothing else to try */ }
+        ta.remove(); done();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    }
+    $$('.snip[data-src]').forEach((box) => {
+      const text = document.getElementById(box.dataset.src).textContent.replace(/^\n+/, '').replace(/\s+$/, '') + '\n';
+      const lines = text.replace(/\n$/, '').split('\n'), out = document.getElementById(box.dataset.out).textContent.trim();
+      box.innerHTML = `<div class="code-bar"><span class="fname">${esc(box.dataset.name)}</span><span class="sp"></span><button class="cbtn" type="button" data-a="copy">copy</button><button class="cbtn" type="button" data-a="dl">download</button></div>`
+        + `<div class="code-body" tabindex="0" role="region" aria-label="C++ source: ${esc(box.dataset.name)}">${lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span><span class="tx">${hl(l) || ' '}</span></div>`).join('')}</div>`
+        + `<div class="code-run"><div class="cmd"><b>$</b> ${esc(box.dataset.cmd)}</div><pre class="out">${esc(out)}</pre></div>`;
+      box.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-a]');
+        if (!b) return;
+        if (b.dataset.a === 'copy') copyText(text, b);
+        else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+          a.download = box.dataset.name;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+      });
+    });
+  })();
+
+  // ---------------------------------------------------------------- the loop
+  let last = 0, lastTiles = 0, lastCharts = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!shown || document.hidden) { last = t; return; }
+    const dt = last ? Math.min(100, t - last) : 16;
+    last = t;
+    if (playing) {
+      sim.run(sim.now + dt * speed);
+      while (pending.length && sim.now >= pending[0].t) {
+        const p = pending.shift();
+        if (p.what === 'crash') sim.crash(); else if (p.what === 'poison') sim.poison();
+      }
+    }
+    stage.wall = t;
+    stage.consume(sim.fx);
+    sim.fx.length = 0;
+    stage.draw();
+    if (t - lastTiles > 250) { lastTiles = t; updateTiles(); }
+    if (t - lastCharts > 180) { lastCharts = t; charts.draw(); }
+  }
+
+  // start: a scenario from the address, else the standard batcher
+  const fromHash = SCEN.find((s) => '#' + s.id === location.hash);
+  applyScenario(fromHash || SCEN[2], false);
+  if (fromHash) setTimeout(() => $('#lab').scrollIntoView(), 0);
+  window.addEventListener('hashchange', () => {
+    const sc = SCEN.find((s) => '#' + s.id === location.hash);
+    if (sc) { applyScenario(sc, false); $('#lab').scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth' }); }
+  });
+  requestAnimationFrame(frame);
+  window.BLAB = { sim: () => sim, settings: S };  // for poking at the model from the console
+})();
+</script>
+</body>
+</html>

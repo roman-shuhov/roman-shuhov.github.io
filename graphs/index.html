@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GRAPHS — graph algorithms, step by step · termit.dev</title>
-<meta name="description" content="Graph algorithms step by step: BFS, DFS, topological sort, Dijkstra, A*, Bellman–Ford, Floyd–Warshall, Kruskal, Prim, union-find, Euler paths and bridges — animated on small graphs, in sync with C++ you can compile and run.">
+<meta name="description" content="Graph algorithms step by step: BFS, DFS, topological sort, Dijkstra, A*, Bellman–Ford, Floyd–Warshall, Kruskal, Prim, union-find, Euler paths and bridges, plus the Fenwick tree — animated on small examples, in sync with C++ you can compile and run.">
 <meta property="og:title" content="GRAPHS — graph algorithms, step by step · termit.dev">
-<meta property="og:description" content="Twelve graph algorithms, animated step by step next to the C++ that runs them.">
+<meta property="og:description" content="Twelve graph algorithms and a Fenwick tree, animated step by step next to the C++ that runs them.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050805'/%3E%3Cpath d='M8 23L16 9L24 23Z' fill='none' stroke='%231e9e5c' stroke-width='2'/%3E%3Ccircle cx='16' cy='9' r='4' fill='%2300ff41'/%3E%3Ccircle cx='8' cy='23' r='4' fill='%2300ff41'/%3E%3Ccircle cx='24' cy='23' r='4' fill='%23ffb000'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -260,6 +260,45 @@ code, .k { color: var(--bright); }
 .dpa-halo { fill: none; stroke: var(--bg); stroke-width: 5; opacity: .85; }
 .dpah path, path.dpah { fill: var(--amber); }
 .dpah.alt path, path.dpah.alt { fill: #2f9a5d; }
+/* Fenwick: each bar is one t[i] over the values it covers; cells are a[i] */
+.fb rect { fill: #0b2615; stroke: #17603a; stroke-width: 1.2; transition: fill .2s, stroke .2s; }
+.fb text { fill: var(--bright); font-size: 13px; font-weight: 700; dominant-baseline: central; pointer-events: none; font-variant-numeric: tabular-nums; transition: fill .2s; }
+.fb text.tl { fill: #3fae6e; font-size: 10.5px; font-weight: 400; }
+.fb.off rect { fill: transparent; stroke: #0f5c33; stroke-dasharray: 4 3; }
+.fb.off text { fill: #1b4d2e; }
+.fb.part rect { fill: transparent; stroke: var(--amber); stroke-dasharray: 4 3; }
+.fb.part text { fill: var(--amber); }
+.fb.cur rect { fill: var(--amber); stroke: var(--amber); }
+.fb.cur text, .fb.cur text.tl { fill: #1a1100; }
+.fb.done rect { fill: #138a3e; stroke: var(--green); }
+.fb.done text, .fb.done text.tl { fill: #eafff0; }
+.fb.minus rect { fill: #3a1212; stroke: var(--red); }
+.fb.minus text, .fb.minus text.tl { fill: #ffc4c4; }
+.fb.skip rect { fill: transparent; stroke: var(--red); stroke-dasharray: 4 3; }
+.fb.skip text { fill: #ff9a9a; }
+.fc rect { fill: var(--panel); stroke: #155230; transition: fill .2s, stroke .2s; }
+.fc text { fill: var(--text); font-size: 12.5px; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.fc.hot rect { stroke: var(--amber); stroke-width: 2; }
+.fc.hot text { fill: var(--amber); }
+.fc.in rect { fill: #0b2615; stroke: var(--green); }
+.fc.in text { fill: var(--bright); }
+.fc.minus rect { fill: #2a0e0e; stroke: #7a2b2b; }
+.fc.minus text { fill: #c98a8a; }
+.fc.cur rect { fill: var(--amber); stroke: var(--amber); }
+.fc.cur text { fill: #1a1100; font-weight: 700; }
+.fc.ans rect { fill: #138a3e; stroke: var(--green); }
+.fc.ans text { fill: #eafff0; font-weight: 700; }
+.fh text { fill: var(--dim); font-size: 12px; dominant-baseline: central; }
+.fh text.bn { font-size: 10px; fill: #1b4d2e; }
+.fh text.bn .lo { fill: var(--dim); font-weight: 700; }
+.fh.cur text { fill: var(--amber); font-weight: 700; }
+.fh.cur text.bn { fill: #a07a2a; font-weight: 400; }
+.fh.cur text.bn .lo { fill: var(--amber); font-weight: 700; }
+.fh.ans text { fill: var(--green); font-weight: 700; }
+.frl { fill: var(--dim); font-size: 11px; dominant-baseline: central; }
+.farr { fill: none; stroke: var(--amber); stroke-width: 2.2; }
+.farr-halo { fill: none; stroke: var(--bg); stroke-width: 6; opacity: .8; }
+.farrh path, path.farrh { fill: var(--amber); }
 /* tools: text inputs, a slider, inline errors */
 .tfield, .trange { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
 .tfield input { background: var(--bg); border: 1px solid var(--line); color: var(--bright); font-size: 12px; padding: 3px 7px; min-width: 0; }
@@ -360,7 +399,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nd.cur .ring, .flow-dots, .intro h1 .cur { animation: none; }
-  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td, .tc rect { transition: none; }
+  .eg, .nd .dot, .nd .lb, .bd rect, .bd text, .wl rect, .wl text, .cl, .arr td, .tc rect, .fb rect, .fb text, .fc rect { transition: none; }
 }
 </style>
 </head>
@@ -381,7 +420,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
 <div class="wrap">
   <section class="intro">
     <h1>Graph algorithms, step by step<span class="cur" aria-hidden="true"></span></h1>
-    <p>Twelve algorithms that nearly every graph interview question is built from, grouped by the question they answer. Each tab explains one and runs it on a small graph you can step through: the colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on. For telling hard problems from easy ones, see <a href="/np/">P vs NP</a>; for problems solved by filling in a table, <a href="/dp/">dynamic programming</a>.</p>
+    <p>Twelve algorithms that nearly every graph interview question is built from, grouped by the question they answer — and the Fenwick tree, a tree hidden in an array that answers changing prefix sums. Each tab explains one and runs it on a small example you can step through: the colors, the data structures and the highlighted line of C++ move together. Every program compiles as-is and prints what the animation ends on. For telling hard problems from easy ones, see <a href="/np/">P vs NP</a>; for problems solved by filling in a table, <a href="/dp/">dynamic programming</a>.</p>
   </section>
 </div>
 
@@ -403,6 +442,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
         <button class="tab" role="tab" id="t-kruskal" aria-controls="p-kruskal" aria-selected="false" tabindex="-1"><b>kruskal</b></button>
         <button class="tab" role="tab" id="t-prim" aria-controls="p-prim" aria-selected="false" tabindex="-1"><b>prim</b></button>
         <button class="tab" role="tab" id="t-dsu" aria-controls="p-dsu" aria-selected="false" tabindex="-1"><b>union-find</b></button>
+        <button class="tab" role="tab" id="t-fenwick" aria-controls="p-fenwick" aria-selected="false" tabindex="-1"><b>fenwick</b></button>
       </div></div>
       <div class="tgroup"><span class="tglabel" aria-hidden="true">structure</span><div class="tgtabs" role="tablist" aria-label="structure">
         <button class="tab" role="tab" id="t-euler" aria-controls="p-euler" aria-selected="false" tabindex="-1"><b>euler path</b></button>
@@ -847,6 +887,51 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
   </div>
 </section>
 
+<!-- ======================================================= FENWICK -->
+<section class="panel" id="p-fenwick" role="tabpanel" aria-labelledby="t-fenwick" hidden>
+  <div class="ph"><h2>Fenwick tree</h2><span class="cx"><b>O(log n)</b> per update and prefix sum · one array · <code>i &amp; -i</code></span></div>
+  <p class="lede">A Fenwick tree — a binary indexed tree — keeps prefix sums of an array whose values keep changing: add to one value, or ask for the sum of the first <i>i</i>, both in O(log n), with one array and two three-line loops. <code>t[i]</code> holds the sum of the <code>lowbit(i)</code> values ending at <i>i</i>, where <code>lowbit(i) = i &amp; -i</code> is the lowest set bit of <i>i</i>. Each bar above is one <code>t[i]</code> drawn over the values it covers: a prefix sum walks left, dropping a bit each step; an update climbs, adding one.</p>
+  <div class="player"></div>
+  <div class="art">
+    <div>
+      <section><h3>how it works</h3><ol>
+        <li>Index from 1. <code>lowbit(12)</code>: 12 is <code>1100</code>, so 4, and <code>t[12] = a[9] + … + a[12]</code>. 13 is <code>1101</code>, so <code>t[13]</code> is just <code>a[13]</code>.</li>
+        <li><code>sum(i)</code>: add <code>t[i]</code>, then <code>i -= i &amp; -i</code>, until <i>i</i> is 0. In the demo, <code>sum(13)</code> reads <code>t[13]</code>, <code>t[12]</code> and <code>t[8]</code> — a[13], a[9..12] and a[1..8], which tile 1..13 exactly.</li>
+        <li><code>add(i, d)</code>: add <i>d</i> to <code>t[i]</code>, then <code>i += i &amp; -i</code>, while <i>i</i> ≤ n. Those are exactly the ranges that contain <i>i</i>: <code>add(5, 4)</code> touches t[5], t[6], t[8] and t[16].</li>
+        <li>A range is two prefixes: <code>sum(l..r) = sum(r) − sum(l − 1)</code>. Building takes O(n): add <code>a[i]</code> to <code>t[i]</code>, then add <code>t[i]</code> into its parent <code>t[i + lowbit(i)]</code>.</li>
+      </ol></section>
+      <section><h3>why it works</h3>
+        <p>Dropping the lowest set bit gives <i>j</i> = <i>i</i> − lowbit(<i>i</i>), and <code>t[i]</code> covers exactly <i>j</i> + 1..<i>i</i>, so the ranges <code>sum</code> visits sit end to end with no gap and no overlap — one per set bit of <i>i</i>, at most log₂ n + 1. Going up, <i>i</i> + lowbit(<i>i</i>) is the next index whose range still reaches back over <i>i</i>, and every step at least doubles the lowest bit, so <code>add</code> is O(log n) too.</p>
+      </section>
+      <section><h3>walking down: find</h3>
+        <p>With no negative values the prefix sums only grow, so the first <i>i</i> where they reach <i>k</i> needs no binary search over <code>sum</code>: start at pos = 0 and try steps from the top power of two down, taking a step whenever <code>t[pos + step] &lt; k</code> (and taking that much off <i>k</i>). One look per level, O(log n). With <code>a[x]</code> counting how often <i>x</i> was seen, this is “the k-th smallest so far”.</p>
+      </section>
+      <section><h3>cost</h3>
+        <p>One array of n + 1 numbers, <b class="k">O(n)</b> to build, <b class="k">O(log n)</b> per <code>sum</code>, <code>add</code> or <code>find</code> — what a segment tree gives for sums, in a fraction of the code and memory.</p>
+      </section>
+    </div>
+    <div>
+      <section><h3>watch out</h3><ul>
+        <li>It is 1-indexed: <code>lowbit(0)</code> is 0, and <code>add(0, d)</code> never ends. Shift indices by one at the boundary.</li>
+        <li>It needs an inverse to answer ranges: sums and XOR work, min and max don't. For range minimum with updates, use a segment tree.</li>
+        <li>Range update, point query: store differences — <code>add(l, d)</code> and <code>add(r + 1, −d)</code>, then <code>sum(i)</code> is the value at <i>i</i>. Range update and range sum: two trees.</li>
+        <li>Counting pairs — inversions, smaller numbers after self: compress values to ranks, sweep, and keep counts per rank in the tree.</li>
+        <li>Two dimensions: nest both loops; each call is O(log² n).</li>
+        <li>Sums outgrow <code>int</code>: 10⁵ values up to 10⁹ need <code>long long</code>.</li>
+      </ul></section>
+      <section><h3>practice</h3><ul class="practice">
+        <li><span class="num">307</span><a href="https://leetcode.com/problems/range-sum-query-mutable/">Range Sum Query – Mutable</a> <span class="why">— exactly this</span></li>
+        <li><span class="num">315</span><a href="https://leetcode.com/problems/count-of-smaller-numbers-after-self/">Count of Smaller Numbers After Self</a> <span class="why">— counts over ranks</span></li>
+        <li><span class="num">493</span><a href="https://leetcode.com/problems/reverse-pairs/">Reverse Pairs</a></li>
+        <li><span class="num">1649</span><a href="https://leetcode.com/problems/create-sorted-array-through-instructions/">Create Sorted Array through Instructions</a></li>
+        <li><span class="num">327</span><a href="https://leetcode.com/problems/count-of-range-sum/">Count of Range Sum</a> <span class="why">— prefix sums, then counts</span></li>
+        <li><span class="num">2179</span><a href="https://leetcode.com/problems/count-good-triplets-in-an-array/">Count Good Triplets in an Array</a></li>
+        <li><span class="num">308</span><a href="https://leetcode.com/problems/range-sum-query-2d-mutable/">Range Sum Query 2D – Mutable</a><span class="tag">premium</span> <span class="why">— a tree of trees</span></li>
+      </ul></section>
+    </div>
+  </div>
+</section>
+
 <!-- ======================================================= EULER -->
 <section class="panel" id="p-euler" role="tabpanel" aria-labelledby="t-euler" hidden>
   <div class="ph"><h2>Euler path</h2><span class="cx"><b>O(V + E)</b> time · a degree check and one walk · Hierholzer</span></div>
@@ -938,6 +1023,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
       <tr><td>Order tasks that depend on each other</td><td><a href="#topo">topological sort</a></td><td>O(V + E)</td></tr>
       <tr><td>Connect everything at the lowest total cost</td><td><a href="#kruskal">Kruskal</a> · <a href="#prim">Prim</a></td><td>O(E log E) · O(V²) dense</td></tr>
       <tr><td>Are a and b connected, as edges keep arriving?</td><td><a href="#dsu">union-find</a></td><td>≈ O(1) per call</td></tr>
+      <tr><td>Prefix or range sums while values keep changing</td><td><a href="#fenwick">Fenwick tree</a></td><td>O(log n) per call</td></tr>
       <tr><td>Use every edge exactly once</td><td><a href="#euler">Euler path</a></td><td>O(V + E)</td></tr>
       <tr><td>Which single edge or node failure disconnects it?</td><td><a href="#bridges">bridges</a></td><td>O(V + E)</td></tr>
       <tr><td>Visit every node exactly once</td><td><a href="/np/">NP-hard</a> · bitmask DP</td><td>O(2ⁿ · n²), n ≤ 20</td></tr>
@@ -955,6 +1041,7 @@ footer .wrap { padding: 16px 20px 26px; color: var(--dim); font-size: 12px; }
       <dt>cycle</dt><dd>A path that comes back to where it started.</dd>
       <dt>DAG</dt><dd>Directed acyclic graph: directed, no cycles. Exactly the graphs that have a topological order.</dd>
       <dt>tree, spanning tree</dt><dd>A tree is connected with no cycles, so <i>n</i> nodes means <i>n</i> − 1 edges. A spanning tree is a tree that uses every node of a graph.</dd>
+      <dt>Fenwick tree, BIT</dt><dd>An array where <code>t[i]</code> sums the <code>i &amp; -i</code> values ending at <i>i</i>: prefix sums and single updates in O(log n).</dd>
     </dl>
   </div>
 </section>
@@ -1566,6 +1653,65 @@ int main() {
 3-6  merged, groups = 1
 0 and 7: together
 </script>
+<script type="text/plain" id="src-fenwick">
+#include <iostream>
+#include <vector>
+using namespace std;
+
+// Prefix sums of an array that keeps changing. Indexed from 1: t[i] holds
+// the lowbit(i) values ending at i, where lowbit(i) = i & -i is the lowest
+// set bit of i. So t[12] (1100) holds a[9..12] and t[13] (1101) just a[13].
+struct Fenwick {
+    int n;
+    vector<long long> t;
+    explicit Fenwick(const vector<long long>& a)                  //@init
+        : n(a.size()), t(a.size() + 1, 0) {                       //@init
+        for (int i = 1; i <= n; i++) {  // build in O(n)          //@build
+            t[i] += a[i - 1];  // t[i] is complete now            //@build
+            int parent = i + (i & -i);  // next range holding i   //@build
+            if (parent <= n) t[parent] += t[i];                   //@build
+        }
+    }
+    long long sum(int i) const {  // a[1] + ... + a[i]
+        long long s = 0;
+        for (; i > 0; i -= i & -i)  // drop the lowest set bit    //@sum
+            s += t[i];                                            //@sum
+        return s;                                                 //@sumret
+    }
+    long long sum(int l, int r) const {  // a[l] + ... + a[r]
+        return sum(r) - sum(l - 1);                               //@range
+    }
+    void add(int i, long long d) {  // a[i] += d
+        for (; i <= n; i += i & -i)  // add the lowest set bit    //@add
+            t[i] += d;                                            //@add
+    }
+    // the smallest i with a[1] + ... + a[i] >= k; every a must be >= 0
+    int find(long long k) const {
+        int pos = 0, step = 1;                                    //@find
+        while (step * 2 <= n) step *= 2;                          //@find
+        for (; step > 0; step /= 2)                               //@find
+            if (pos + step <= n && t[pos + step] < k) {           //@find
+                pos += step;                                      //@find
+                k -= t[pos];                                      //@find
+            }
+        return pos + 1;  // n + 1 if everything adds up to less   //@findret
+    }
+};
+
+int main() {
+    vector<long long> a = {3, 2, 5, 1, 4, 2, 6, 3, 2, 7, 1, 4, 5, 2, 3, 6};
+    Fenwick fw(a);                                                //@cb
+    cout << "sum(13) = " << fw.sum(13) << '\n';                   //@c0
+    fw.add(5, 4);  // a[5]: 4 -> 8                                //@c1
+    cout << "sum(5..8) = " << fw.sum(5, 8) << '\n';               //@c2
+    cout << "find(33) = " << fw.find(33) << '\n';                 //@c3
+}
+</script>
+<script type="text/plain" id="out-fenwick">
+sum(13) = 45
+sum(5..8) = 19
+find(33) = 10
+</script>
 <script type="text/plain" id="src-euler">
 #include <algorithm>
 #include <iostream>
@@ -1821,7 +1967,7 @@ int findCheapestPrice(int n,
   }
 
   const KW = new Set('auto break case class const continue do else explicit for if namespace return struct template typename using while true false static inline nullptr'.split(' '));
-  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack set map bitset Graph DSU Cell Item LowLink TreeNode'.split(' '));
+  const TY = new Set('int long bool char double float void size_t vector queue priority_queue pair array greater less string deque stack set map bitset Graph DSU Cell Item LowLink TreeNode Fenwick'.split(' '));
   function hl(line) {
     if (/^\s*#/.test(line)) return `<span class="t-pp">${esc(line)}</span>`;
     const re = /\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+\b|[A-Za-z_]\w*|\s+|[^\w\s]/g;
@@ -2876,7 +3022,172 @@ int findCheapestPrice(int n,
     return { steps: R.steps, result: { bridges: found, cut } };
   }
 
-  const ALGO = { bfs, dfs, topo, kruskal, prim, dijkstra, astar, bellman, floyd, dsu, euler, bridges, forestLayout, Heap };
+  // ---------------------------------------------------------- Fenwick tree
+  const lowbit = (i) => i & -i;
+  const binw = (n) => Math.max(1, Math.floor(Math.log2(n)) + 1);
+  const bits = (i, w) => i.toString(2).padStart(w, '0');
+  const span = (i) => (lowbit(i) === 1 ? `a[${i}]` : `a[${i - lowbit(i) + 1}..${i}]`);
+  function arr1(vals, hot, cls) {  // a 1-indexed array: the header starts at 1
+    let h = '<table class="arr"><tr>';
+    vals.forEach((_, i) => { h += `<th>${i + 1}</th>`; });
+    h += '</tr><tr>';
+    vals.forEach((v, i) => {
+      const c = ((cls && cls[i + 1]) || '') + (hot && hot.has(i + 1) ? ' hot' : '');
+      h += `<td class="${c.trim()}">${v}</td>`;
+    });
+    return h + '</tr></table>';
+  }
+  // p = { a: [values a[1..n]], ops: [['sum', i] | ['sum', l, r] | ['add', i, d] | ['find', k]] }
+  function fenwick(p) {
+    const a = [0].concat(p.a), n = p.a.length, t = new Array(n + 1).fill(0), W = binw(n);
+    const steps = [], ops = p.ops, status = ops.map(() => ''), results = [];
+    let cur = -1, regs = '';
+    const opName = (o) => (o[0] === 'add' ? `add(${o[1]}, ${o[2] < 0 ? '−' + -o[2] : '+' + o[2]})` : o[0] === 'find' ? `find(${o[1]})` : o.length > 2 ? `sum(${o[1]}..${o[2]})` : `sum(${o[1]})`);
+    const ival = (i) => `${N(i)} = <code>${bits(i, W)}</code>`;
+    // V: what the picture shows; reset per step
+    function view() {
+      return { bars: new Array(n + 1).fill('idle'), cells: new Array(n + 1).fill(''), hdr: new Array(n + 1).fill(''), arrows: [], lb: 0, hotT: new Set(), hotA: new Set() };
+    }
+    function snap(line, text, V, opt) {
+      const ch = ops.map((o, k) => ({ t: opName(o), c: k === cur ? 'e-cur' : status[k] === 'ok' ? 'e-ok' : '' }));
+      const panel = row('operations', chips(ch))
+        + row('a[i]', arr1(a.slice(1), V.hotA, null))
+        + row('t[i]', arr1(t.slice(1), V.hotT, null))
+        + (regs ? row('now', regs) : '');
+      steps.push({
+        line: Array.isArray(line) ? line : [line], text, panel, fast: !!(opt && opt.fast),
+        bars: V.bars.slice(), bval: t.slice(), cells: V.cells.slice(), aval: a.slice(), hdr: V.hdr.slice(),
+        arrows: V.arrows.slice(), lb: V.lb,
+      });
+    }
+    // ---- build in O(n): each t[i] is final when the loop reaches it; then it joins its parent
+    let V = view();
+    V.bars.fill('off');
+    regs = '';
+    snap('init', `${n} values, indexed from 1. t[i] will hold the sum of the lowbit(i) values ending at i, where lowbit(i) = i &amp; −i, the lowest set bit. Every t[i] starts at 0.`, V);
+    for (let i = 1; i <= n; i++) {
+      t[i] += a[i];
+      const j = i + lowbit(i);
+      if (j <= n) t[j] += t[i];
+      V = view();
+      for (let k = 1; k <= n; k++) V.bars[k] = k < i ? 'idle' : k === i ? 'cur' : 'off';
+      if (j <= n) V.bars[j] = 'part';
+      for (let k = i - lowbit(i) + 1; k <= i; k++) { V.cells[k] = 'hot'; V.hotA.add(k); }
+      V.hdr[i] = 'cur'; V.lb = i; V.hotT.add(i);
+      if (j <= n) { V.arrows.push([i, j, 'up']); V.hotT.add(j); }
+      regs = `i = ${ival(i)} · lowbit ${lowbit(i)}`;
+      snap('build', `i = ${ival(i)}: t[${i}] = ${t[i]} is complete — ${span(i)}, ${lowbit(i)} value${lowbit(i) > 1 ? 's' : ''}. ${j <= n ? `Its parent is ${i} + ${lowbit(i)} = ${N(j)}, the next range that holds it: t[${j}] += ${t[i]}.` : `${i} + ${lowbit(i)} = ${j} is past n: no parent.`}`, V, { fast: true });
+    }
+    // ---- the operations
+    const tiles = (used) => used.map((i) => span(i)).join(' + ');
+    function prefix(i0, mode, offset) {  // walk sum(i0); mode 'plus' | 'minus' paints ranges; returns s
+      let s = 0;
+      const used = [];
+      const done = mode === 'minus' ? 'minus' : 'done';
+      if (i0 === 0) return { s: 0, used };
+      for (let i = i0; i > 0; i -= lowbit(i)) {
+        s += t[i];
+        used.push(i);
+        V = view();
+        for (const k of offset.used) V.bars[k] = 'done';
+        for (const k of used) V.bars[k] = done;
+        V.bars[i] = 'cur';
+        for (const k of offset.used) for (let x = k - lowbit(k) + 1; x <= k; x++) V.cells[x] = 'in';
+        for (const k of used) for (let x = k - lowbit(k) + 1; x <= k; x++) V.cells[x] = mode === 'minus' ? 'minus' : 'in';
+        for (let x = i - lowbit(i) + 1; x <= i; x++) { V.cells[x] = 'hot'; V.hotA.add(x); }
+        V.hdr[i] = 'cur'; V.lb = i; V.hotT.add(i);
+        const nx = i - lowbit(i);
+        if (nx > 0) V.arrows.push([i, nx, 'left']);
+        regs = `i = ${ival(i)} · s = ${s}`;
+        snap('sum', `${mode === 'minus' && used.length === 1 ? `Now subtract sum(${i0}). ` : ''}i = ${ival(i)}: t[${i}] holds ${span(i)} = ${t[i]}, so s = ${s}. Drop the lowest set bit: i = ${i} − ${lowbit(i)} = ${nx}${nx ? '' : ', done'}.`, V);
+      }
+      return { s, used };
+    }
+    ops.forEach((o, k) => {
+      cur = k;
+      if (o[0] === 'sum') {
+        const r = o.length > 2 ? o[2] : o[1], l = o.length > 2 ? o[1] : 1;
+        const R = prefix(r, 'plus', { used: [] });
+        let s = R.s, L = { s: 0, used: [] };
+        if (l > 1) L = prefix(l - 1, 'minus', R);
+        s = R.s - L.s;
+        V = view();
+        for (const x of R.used) V.bars[x] = 'done';
+        for (const x of L.used) V.bars[x] = 'minus';
+        for (let x = 1; x <= r; x++) V.cells[x] = x >= l ? 'ans' : 'minus';
+        regs = `= ${s}`;
+        status[k] = 'ok'; results.push(s);
+        if (l === 1) snap('sumret', `sum(${r}) = ${s}: ${R.used.length} range${R.used.length > 1 ? 's' : ''}, ${tiles(R.used)}, tile a[1..${r}] exactly. One per set bit of ${r} (<code>${bits(r, W)}</code>), never more than log₂ n + 1.`, V);
+        else snap('range', `sum(${l}..${r}) = sum(${r}) − sum(${l - 1}) = ${R.s} − ${L.s} = ${s}. Two prefix walks: O(log n).`, V);
+      } else if (o[0] === 'add') {
+        const i0 = o[1], d = o[2];
+        a[i0] += d;
+        const used = [];
+        for (let i = i0; i <= n; i += lowbit(i)) {
+          t[i] += d;
+          used.push(i);
+          V = view();
+          for (const x of used) V.bars[x] = 'done';
+          V.bars[i] = 'cur';
+          V.cells[i0] = 'cur'; V.hotA.add(i0);
+          V.hdr[i] = 'cur'; V.lb = i; V.hotT.add(i);
+          const nx = i + lowbit(i);
+          if (nx <= n) V.arrows.push([i, nx, 'up']);
+          regs = `i = ${ival(i)}`;
+          snap('add', `${used.length === 1 ? `a[${i0}] ${d < 0 ? '−' : '+'}= ${Math.abs(d)}. ` : ''}i = ${ival(i)}: t[${i}] holds ${span(i)}, which includes ${i0}: t[${i}] += ${d} → ${t[i]}. Add the lowest set bit: i = ${i} + ${lowbit(i)} = ${nx}${nx > n ? ', past n' : ''}.`, V);
+        }
+        V = view();
+        for (const x of used) V.bars[x] = 'done';
+        V.cells[i0] = 'cur';
+        regs = '';
+        status[k] = 'ok'; results.push(null);
+        snap('add', `Done: ${used.length} range${used.length > 1 ? 's' : ''} contain a[${i0}] — ${used.map((x) => 't[' + x + ']').join(', ')} — one per level at most, so O(log n).`, V, { fast: true });
+      } else {  // find: the smallest i with sum(i) >= k, by walking down the levels
+        const K = o[1];
+        let pos = 0, rem = K, step = 1;
+        while (step * 2 <= n) step *= 2;
+        const took = [], skipped = [];
+        V = view();
+        regs = `pos = 0 · need ${rem}`;
+        snap('find', `find(${K}): the first i where the running total reaches ${K}. Start at pos = 0 with step = ${step}, the largest power of two ≤ n, and halve it each round.`, V);
+        for (; step; step >>= 1) {
+          const j = pos + step;
+          if (j > n) continue;
+          V = view();
+          for (const x of took) V.bars[x] = 'done';
+          for (const x of skipped) V.bars[x] = 'skip';
+          V.bars[j] = 'cur'; V.hdr[j] = 'cur'; V.lb = j; V.hotT.add(j);
+          for (const x of took) for (let y = x - lowbit(x) + 1; y <= x; y++) V.cells[y] = 'in';
+          for (let y = pos + 1; y <= j; y++) { V.cells[y] = 'hot'; V.hotA.add(y); }
+          let text;
+          if (t[j] < rem) {
+            text = `pos + step = ${j}: t[${j}] holds ${span(j)} = ${t[j]} < ${rem}, so the answer lies past ${j}. Take it: pos = ${j}, still need ${rem - t[j]}.`;
+            rem -= t[j]; pos = j; took.push(j);
+          } else {
+            text = `pos + step = ${j}: t[${j}] holds ${span(j)} = ${t[j]} ≥ ${rem}, so the answer is in ${pos + 1}..${j}. Don't take it; try half the step.`;
+            skipped.push(j);
+          }
+          regs = `pos = ${pos} · need ${rem}`;
+          snap('find', text, V);
+        }
+        V = view();
+        for (const x of took) V.bars[x] = 'done';
+        for (const x of skipped) V.bars[x] = 'skip';
+        for (const x of took) for (let y = x - lowbit(x) + 1; y <= x; y++) V.cells[y] = 'in';
+        const ans = pos + 1;
+        if (ans <= n) { V.cells[ans] = 'ans'; V.hdr[ans] = 'ans'; }
+        regs = `= ${ans <= n ? ans : 'none'}`;
+        status[k] = 'ok'; results.push(ans);
+        snap('findret', ans <= n
+          ? `pos = ${pos}: the values up to ${pos} add up to less than ${K}, and a[${ans}] reaches it. find(${K}) = ${ans} — one look per level, O(log n), with no binary search over sum().`
+          : `pos = ${pos} = n: even the whole array adds up to less than ${K}, so there is no such i; the program returns n + 1 = ${ans}.`, V);
+      }
+    });
+    cur = -1;
+    return { steps, bars: { n, W }, result: { t: t.slice(1), a: a.slice(1), results } };
+  }
+
+  const ALGO = { bfs, dfs, topo, kruskal, prim, dijkstra, astar, bellman, floyd, dsu, euler, bridges, fenwick, forestLayout, Heap };
   if (typeof module !== 'undefined' && module.exports) module.exports = ALGO;
   else root.ALGO = ALGO;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2943,6 +3254,55 @@ int findCheapestPrice(int n,
     maze: { R: 9, C: 16, rows: GRID_ROWS, s: [4, 1], t: [4, 14] },
   };
 
+  // ---------- Fenwick inputs: { value } or { error } ----------
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  function fwArray(text) {
+    const toks = String(text).split(/[\s,]+/).filter(Boolean);
+    if (!toks.length) return { error: 'a: at least one number.' };
+    const bad = toks.find((x) => !/^-?\d+$/.test(x));
+    if (bad !== undefined) return { error: `a: “${bad.slice(0, 10)}” isn't a whole number.` };
+    const v = toks.map(Number);
+    if (v.length > 16) return { error: `a: at most 16 numbers, so the bars fit (that's ${v.length}).` };
+    const out = v.find((x) => x < -99 || x > 99);
+    if (out !== undefined) return { error: `a: keep every number between −99 and 99 (${out} isn't).` };
+    return { value: v };
+  }
+  function fwOps(text) {
+    const parts = String(text).split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
+    if (!parts.length) return { error: 'then: try “sum 7, add 3 5, find 20”.' };
+    if (parts.length > 6) return { error: `then: at most 6 operations (that's ${parts.length}).` };
+    const ops = [];
+    for (const q of parts) {
+      const w = q.split(/\s+/), k = w[0].toLowerCase(), nums = w.slice(1);
+      if (nums.some((x) => !/^-?\d+$/.test(x))) return { error: `then: “${q.slice(0, 16)}” — whole numbers after the name.` };
+      const v = nums.map(Number);
+      if (k === 'sum' && (v.length === 1 || v.length === 2)) ops.push(['sum'].concat(v));
+      else if (k === 'add' && v.length === 2) ops.push(['add', v[0], v[1]]);
+      else if (k === 'find' && v.length === 1) ops.push(['find', v[0]]);
+      else return { error: `then: “${q.slice(0, 16)}” isn't sum i, sum l r, add i d or find k.` };
+    }
+    return { value: ops };
+  }
+  function fwCheck(p) {
+    const n = p.a.length, a = p.a.slice();
+    for (const o of p.ops) {
+      const name = o.join(' ');
+      if (o[0] === 'sum') {
+        if (o.slice(1).some((i) => i < 1 || i > n)) return `${name}: indices go from 1 to ${n}.`;
+        if (o.length > 2 && o[1] > o[2]) return `${name}: the left end comes first.`;
+      } else if (o[0] === 'add') {
+        if (o[1] < 1 || o[1] > n) return `${name}: indices go from 1 to ${n}.`;
+        if (Math.abs(o[2]) > 99) return `${name}: keep the change between −99 and 99.`;
+        a[o[1] - 1] += o[2];
+      } else {
+        if (o[1] < 1 || o[1] > 9999) return `${name}: k from 1 to 9999.`;
+        const neg = a.findIndex((x) => x < 0);
+        if (neg >= 0) return `${name}: find needs every value ≥ 0, and a[${neg + 1}] is ${String(a[neg]).replace('-', '−')} by then.`;
+      }
+    }
+    return null;
+  }
+
   const UI = {
     bfs: {
       graph: 'grid', source: 0, file: 'bfs.cpp', name: 'breadth-first search',
@@ -2983,6 +3343,22 @@ int findCheapestPrice(int n,
     dsu: {
       graph: 'uf', file: 'dsu.cpp', name: 'union-find',
       legend: [['n done', 'root of a set'], ['n idle', 'member'], ['l idle', 'parent pointer'], ['l hot', 'pointer just changed'], ['n wait', 'on the climb to the root']],
+    },
+    fenwick: {
+      kind: 'bars', file: 'fenwick.cpp', name: 'Fenwick tree', tempo: 0.85,
+      tools: [
+        { type: 'input', key: 'a', label: 'a[1..n]', value: '3 2 5 1 4 2 6 3 2 7 1 4 5 2 3 6', size: 30, parse: fwArray },
+        { type: 'input', key: 'ops', label: 'then', value: 'sum 13, add 5 4, sum 5 8, find 33', size: 30, parse: fwOps },
+        { type: 'button', act: 'random', label: 'random' }, { type: 'button', act: 'reset', label: 'original' },
+      ],
+      check: fwCheck,
+      random: () => {
+        const a = Array.from({ length: 16 }, () => rnd(0, 9)), r = rnd(6, 16), l = rnd(2, r - 1);
+        const total = a.reduce((x, y) => x + y, 0) + 3;
+        return { a: a.join(' '), ops: `sum ${rnd(5, 16)}, add ${rnd(1, 16)} ${rnd(1, 5)}, sum ${l} ${r}, find ${rnd(Math.max(1, Math.floor(total / 4)), total)}` };
+      },
+      modText: 'You changed the values or the operations; the program below still runs the original ones.',
+      legend: [['b idle', 't[i], the sum of its range'], ['b cur', 'being read or changed'], ['b done', 'used by this operation'], ['b minus', 'subtracted'], ['b skip', 'passed over by find'], ['f hot', 'a[i] under the current range'], ['l hot', 'next i: ± lowbit(i)']],
     },
     euler: {
       graph: 'eu', file: 'euler.cpp', edgeLabels: true, name: 'Euler path',
@@ -3067,6 +3443,10 @@ int findCheapestPrice(int n,
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="tc ${st}"><rect x="6" y="0.5" width="13" height="13" rx="2"/></g></svg>`;
       } else if (kind === 'a') {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="dpa ${st}" d="M2 7H18"/><path class="dpah ${st}" d="M17 3L24 7L17 11z"/></svg>`;
+      } else if (kind === 'b') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="fb ${st}"><rect x="1.5" y="2" width="23" height="10" rx="3"/></g></svg>`;
+      } else if (kind === 'f') {
+        svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><g class="fc ${st}"><rect x="6.5" y="1" width="13" height="12" rx="2"/></g></svg>`;
       } else if (kind === 'l') {
         svg = `<svg viewBox="0 0 26 14" aria-hidden="true"><path class="lk ${st}" d="M2 7H19"/><path class="lkh ${st}" d="M18 3L24 7L18 11z"/></svg>`;
       } else if (st === 'flow') {
@@ -3086,6 +3466,7 @@ int findCheapestPrice(int n,
       this.kind = this.cfg.kind || (this.cfg.grid ? 'grid' : 'graph');
       this.isGrid = this.kind === 'grid';
       this.isTable = this.kind === 'table';
+      this.isBars = this.kind === 'bars';
       this.base = GRAPHS[this.cfg.graph] || { n: 0, edges: [] };
       this.weights = this.base.edges ? this.base.edges.map((e) => e[2]) : [];
       this.rows = this.isGrid ? this.base.rows.slice() : null;
@@ -3187,7 +3568,7 @@ int findCheapestPrice(int n,
         <div class="pl-stage">
           <div class="pl-tools">${this.toolsHTML()}</div>
           <div class="pl-svgwrap" tabindex="0" aria-label="Animated ${c.name}. Left and right arrow keys step through it, space plays and pauses.">
-            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : this.isTable ? 'Table' : 'Graph'} for the ${c.name} walkthrough"></svg>
+            <svg class="pl-svg" viewBox="0 0 640 360" role="img" aria-label="${this.isGrid ? 'Grid' : this.isTable ? 'Table' : this.isBars ? 'Ranges' : 'Graph'} for the ${c.name} walkthrough"></svg>
           </div>
           <div class="pl-ctrl">
             <button class="btn" type="button" data-a="first" aria-label="Back to the first step">${ICON.first}</button>
@@ -3257,7 +3638,7 @@ int findCheapestPrice(int n,
           if (p !== this.portrait) {
             this.portrait = p;
             this.svg.setAttribute('viewBox', p ? '0 0 360 640' : '0 0 640 360');
-            if (this.isGrid || this.isTable) this.buildSvg();
+            if (this.isGrid || this.isTable || this.isBars) this.buildSvg();
             this.shown = null;
             this.seek(this.i, false);
           }
@@ -3374,6 +3755,7 @@ int findCheapestPrice(int n,
         this.g = { n: res.graph.n, edges: res.graph.edges, directed: !!res.graph.directed };
       }
       if (res.table) this.T = res.table;
+      if (res.bars) this.BAR = res.bars;
       this.steps = res.steps;
       this.buildSvg();
       this.scrub.max = String(this.steps.length - 1);
@@ -3499,10 +3881,113 @@ int findCheapestPrice(int n,
       });
     }
 
+    // ---------------- bars (Fenwick): t[i] drawn over the values it covers.
+    // u runs along the indices, v across the rows; on a phone the two swap.
+    barGeom() {
+      const { n, W } = this.BAR, port = this.portrait;
+      const mA = port ? 26 : 58, mB = 10;
+      const cell = Math.min(46, (640 - mA - mB) / n);
+      const u0 = mA + (640 - mA - mB - n * cell) / 2;
+      const rows = [];  // top to bottom in landscape: the longest ranges first
+      for (let l = W - 1; l >= 0; l--) rows.push({ key: 'L' + l, th: 36 });
+      rows.push({ key: 'a', th: 36 }, { key: 'idx', th: port ? 70 : 42 });
+      if (port) rows.reverse();
+      let v = (360 - rows.reduce((acc, r) => acc + r.th, 0)) / 2;
+      const at = {};
+      rows.forEach((r) => { at[r.key] = { v0: v, v1: v + r.th }; v += r.th; });
+      return { n, W, port, cell, u0, at, mA, up: port ? 1 : -1, xy: (u, w) => (port ? [w, u] : [u, w]) };
+    }
+    barRect(key, c0, c1, iu, iv) {
+      const G = this.BG, r = G.at[key];
+      const ua = G.u0 + c0 * G.cell + iu, ub = G.u0 + c1 * G.cell - iu, va = r.v0 + iv, vb = r.v1 - iv;
+      return G.port ? { x: va, y: ua, w: vb - va, h: ub - ua } : { x: ua, y: va, w: ub - ua, h: vb - va };
+    }
+    buildBars() {
+      const svg = this.svg, G = (this.BG = this.barGeom()), n = G.n;
+      svg.textContent = '';
+      const defs = mk('defs', {}, svg);
+      const m = mk('marker', { id: `fa-${this.key}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto', class: 'farrh' }, defs);
+      mk('path', { d: 'M0 0.8L10 5L0 9.2z' }, m);
+      const label = (key, txt) => {
+        const r = G.at[key], vm = (r.v0 + r.v1) / 2;
+        const t = mk('text', G.port ? { class: 'frl', x: vm, y: G.mA - 12, 'text-anchor': 'middle' } : { class: 'frl', x: G.mA - 8, y: vm, 'text-anchor': 'end' }, svg);
+        t.textContent = txt;
+      };
+      for (let l = 0; l < G.W; l++) label('L' + l, G.port ? String(1 << l) : `len ${1 << l}`);
+      label('a', G.port ? 'a' : 'a[i]');
+      label('idx', 'i');
+      this.fcEls = []; this.fcTx = []; this.fbEls = []; this.fbTx = []; this.fhEls = [];
+      for (let i = 1; i <= n; i++) {
+        const c = this.barRect('a', i - 1, i, 2, 4), g = mk('g', { class: 'fc' }, svg);
+        mk('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 3 }, g);
+        this.fcTx[i] = mk('text', { x: c.x + c.w / 2, y: c.y + c.h / 2 + 0.5, 'text-anchor': 'middle' }, g);
+        this.fcEls[i] = g;
+      }
+      for (let i = 1; i <= n; i++) {
+        const lb = i & -i, b = this.barRect('L' + Math.log2(lb), i - lb, i, 2, 4), g = mk('g', { class: 'fb idle' }, svg);
+        mk('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 4 }, g);
+        this.fbTx[i] = mk('text', { x: b.x + b.w / 2, y: b.y + b.h / 2 + 0.5, 'text-anchor': 'middle' }, g);
+        if ((G.port ? b.h : b.w) >= 74) {  // its name, where there is room
+          const nm = mk('text', G.port ? { class: 'tl', x: b.x + b.w / 2, y: b.y + 11, 'text-anchor': 'middle' } : { class: 'tl', x: b.x + 7, y: b.y + b.h / 2 + 0.5, 'text-anchor': 'start' }, g);
+          nm.textContent = `t[${i}]`;
+        }
+        this.fbEls[i] = g;
+      }
+      for (let i = 1; i <= n; i++) {
+        const r = G.at.idx, cu = G.u0 + (i - 0.5) * G.cell, g = mk('g', { class: 'fh' }, svg);
+        const bs = i.toString(2).padStart(G.W, '0'), lo = bs.lastIndexOf('1');
+        const d = mk('text', G.port ? { x: r.v0 + 18, y: cu + 0.5, 'text-anchor': 'end' } : { x: cu, y: r.v0 + 12, 'text-anchor': 'middle' }, g);
+        d.textContent = i;
+        const b = mk('text', G.port ? { class: 'bn', x: r.v0 + 26, y: cu + 0.5, 'text-anchor': 'start' } : { class: 'bn', x: cu, y: r.v0 + 29, 'text-anchor': 'middle' }, g);
+        [bs.slice(0, lo), bs[lo], bs.slice(lo + 1)].forEach((part, k) => {
+          if (!part) return;
+          mk('tspan', k === 1 ? { class: 'lo' } : {}, b).textContent = part;
+        });
+        this.fhEls[i] = g;
+      }
+      this.gFa = mk('g', { class: 'farrs' }, svg);
+    }
+    // the next index: up to the parent (+ lowbit), or left to the rest of the prefix (− lowbit)
+    barArrow(i, j, kind) {
+      const G = this.BG, f = (x) => x.toFixed(1);
+      const li = i & -i, lj = j & -j, ri = G.at['L' + Math.log2(li)], rj = G.at['L' + Math.log2(lj)];
+      const outer = (r) => (G.up < 0 ? r.v0 + 4 : r.v1 - 4), inner = (r) => (G.up < 0 ? r.v1 - 4 : r.v0 + 4);
+      let p0, p3;
+      if (kind === 'up') {
+        const u = G.u0 + (i - li / 2) * G.cell;
+        p0 = [u, outer(ri)]; p3 = [u, inner(rj)];
+      } else {
+        const ub = G.u0 + (i - li) * G.cell;
+        p0 = [ub + 7, outer(ri)]; p3 = [ub - 7, inner(rj)];
+      }
+      const vm = (p0[1] + p3[1]) / 2;
+      const pts = [p0, [p0[0], vm], [p3[0], vm], p3].map(([u, w]) => G.xy(u, w));
+      return `M${f(pts[0][0])} ${f(pts[0][1])}C${f(pts[1][0])} ${f(pts[1][1])} ${f(pts[2][0])} ${f(pts[2][1])} ${f(pts[3][0])} ${f(pts[3][1])}`;
+    }
+    renderBars(s) {
+      const n = this.BG.n, minus = (x) => String(x).replace('-', '−');
+      for (let i = 1; i <= n; i++) {
+        this.fbEls[i].setAttribute('class', 'fb ' + s.bars[i]);
+        const v = minus(s.bval[i]);
+        if (this.fbTx[i].textContent !== v) this.fbTx[i].textContent = v;
+        this.fcEls[i].setAttribute('class', 'fc ' + (s.cells[i] || ''));
+        const av = minus(s.aval[i]);
+        if (this.fcTx[i].textContent !== av) this.fcTx[i].textContent = av;
+        this.fhEls[i].setAttribute('class', 'fh ' + (s.hdr[i] || ''));
+      }
+      this.gFa.textContent = '';
+      s.arrows.forEach(([i, j, kind]) => {
+        const d = this.barArrow(i, j, kind);
+        mk('path', { class: 'farr-halo', d }, this.gFa);
+        mk('path', { class: 'farr', d, 'marker-end': `url(#fa-${this.key})` }, this.gFa);
+      });
+    }
+
     // ---------------- graphs
     buildSvg() {
       if (this.isGrid) { this.buildGrid(); return; }
       if (this.isTable) { this.buildTable(); return; }
+      if (this.isBars) { this.buildBars(); return; }
       const svg = this.svg, key = this.key, pick = this.cfg.source !== undefined;
       svg.textContent = '';
       const defs = mk('defs', {}, svg);
@@ -3667,6 +4152,8 @@ int findCheapestPrice(int n,
         this.renderGrid(s);
       } else if (this.isTable) {
         this.renderTable(s);
+      } else if (this.isBars) {
+        this.renderBars(s);
       } else {
         const shape = s.layout + (s.order ? ':' + s.order.join(',') : '') + (s.layout === 'custom' && s.pos ? ':' + s.pos.map((p) => p.map(Math.round).join(',')).join(';') : '');
         this.setLinks(s.links);

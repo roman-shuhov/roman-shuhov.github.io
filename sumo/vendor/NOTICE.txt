@@ -1,0 +1,5 @@
+Body tracking in this folder is MediaPipe Tasks Vision (@mediapipe/tasks-vision 1.2.3)
+with the MediaPipe Pose Landmarker (lite) model, both by Google and licensed under the
+Apache License 2.0 (the full text is in LICENSE-mediapipe.txt). The files are unmodified copies of the
+published npm package and model; vision_bundle.js is the package's vision_bundle.mjs, renamed so that
+any web server sends it as JavaScript.

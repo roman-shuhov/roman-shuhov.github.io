@@ -13,7 +13,7 @@ const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v
 /* Tuning. U = the player's shoulder width in camera pixels, so every
    threshold holds at any distance from the camera. Times are seconds. */
 const TUNE = {
-  shoulderVis: 0.5, hipVis: 0.35, kneeVis: 0.45, ankleVis: 0.45, wristVis: 0.35,
+  shoulderVis: 0.5, hipVis: 0.3, kneeVis: 0.45, ankleVis: 0.45, wristVis: 0.35,
   calibHold: 0.9,          // stand still this long to be measured
   stillSpeed: 0.6,         // U per second that still counts as standing still
   stepOn: 0.25,            // run in place: one leg's knee and foot this much higher than the other's (U) is a step
@@ -45,8 +45,41 @@ const TUNE = {
   closeOff: 2.1,           // ...and this far apart is fine again
   closeHold: 0.2,          // too close for this long pauses the game
   apartHold: 0.6,          // apart again for this long lets it go on
+  smoothMin: 1.7,          // landmark smoothing: cutoff (Hz) for a body at rest...
+  smoothBeta: 3,           // ...rising this much (Hz) for every U a second it moves
+  smoothD: 2.5,            // ...with its speed read at this cutoff (Hz)
+  visSmooth: 0.25,         // visibility is averaged over about this long, so a flicker does not count
   lostAfter: 0.35, forgetAfter: 4
 };
+
+/* One Euro filter (Casiez, Roussel and Vogel, 2012): steady while a point rests, quick to follow when it moves. */
+class Euro {
+  constructor() { this.x = null; this.dx = 0; this.t = 0; }
+  f(x, t, minCut, beta, scale) {
+    if (this.x == null || t - this.t > 0.5) { this.x = x; this.dx = 0; this.t = t; return x; }
+    const dt = t - this.t;
+    if (dt <= 0) return this.x;
+    const al = fc => { const r = 2 * Math.PI * fc * dt; return r / (r + 1); };
+    this.t = t;
+    this.dx += al(TUNE.smoothD) * ((x - this.x) / dt - this.dx);
+    this.x += al(minCut + beta * Math.abs(this.dx) / scale) * (x - this.x);
+    return this.x;
+  }
+}
+/* Smooths one player's 33 landmarks, and their visibility, from frame to frame. */
+class Smooth {
+  constructor() { this.fx = []; this.fy = []; this.v = []; this.t = null; for (let i = 0; i < 33; i++) { this.fx.push(new Euro()); this.fy.push(new Euro()); this.v.push(null); } }
+  run(lm, t, ux, uy) {
+    const fresh = this.t == null || t - this.t > 0.5, k = fresh ? 1 : Math.min(1, Math.max(0, t - this.t) / TUNE.visSmooth), out = [];
+    this.t = t;
+    for (let i = 0; i < lm.length && i < 33; i++) {
+      const p = lm[i], v = p.visibility == null ? 1 : p.visibility;
+      this.v[i] = fresh || this.v[i] == null ? v : this.v[i] + (v - this.v[i]) * k;
+      out.push({ x: this.fx[i].f(p.x, t, TUNE.smoothMin, TUNE.smoothBeta, ux), y: this.fy[i].f(p.y, t, TUNE.smoothMin, TUNE.smoothBeta, uy), z: p.z, visibility: this.v[i] });
+    }
+    return out;
+  }
+}
 
 /* Pose landmark numbers (MediaPipe's 33-point body model) */
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -65,7 +98,7 @@ function feats(lm, wl, vw, vh) {
   const lw = P(15), rw = P(16), nose = P(0);
   const f = {
     sh: mid(ls, rs), sw, hip: hipOk ? mid(lh, rh) : null, hipOk, lk, rk, kneesOk, la, ra, feetOk, nose, lw, rw,
-    wristVis: Math.min(lw.v, rw.v), wz: null, lm, vw, vh
+    wristVis: Math.min(lw.v, rw.v), wz: null, lm, wl, vw, vh
   };
   f.x = hipOk ? f.hip.x : f.sh.x;
   // the trunk's box in the picture: another player's hand inside it is a hand on this player
@@ -96,7 +129,7 @@ class Player {
     this.hipBase = 0; this.shBase = 0; this.floor = null; this.Hn = 0; this.vyHip = 0; this.hb = [];
     this.leg0 = 0; this.legVar = 0.0036; this.cs = { n: 0, mean: 0, m2: 0 }; this.legUp = 0; this.stepCand = 0; this.stepCandT = 0; this.steps = []; this.lastStep = -9;
     this.gaps = []; this.clapArmed = true; this.pend = null;
-    this.upT = 0; this.upP = 0; this.calP = 0;
+    this.upT = 0; this.upP = 0; this.calP = 0; this.calWhy = ''; this.legsOk = false;
     this.events = []; this.lit = { clap: -9, jump: -9, step: -9 }; this.t = 0;
   }
   emit(type, power) {
@@ -158,16 +191,21 @@ class Player {
     this.quietT = speed < TUNE.stillSpeed ? this.quietT + dt : 0;
     this.hands(f, dt, U);
 
+    this.legsOk = f.kneesOk || f.feetOk;
     if (!this.cal) {
-      this.still = f.hipOk && speed < TUNE.stillSpeed ? this.still + dt : 0;
+      // measuring needs the hips in the picture and a body standing still; a flicker slows it down, it does not start it over
+      const ok = f.hipOk && speed < TUNE.stillSpeed;
+      this.calWhy = !f.hipOk ? 'far' : ok ? '' : 'moving';
+      this.still = ok ? this.still + dt : Math.max(0, this.still - dt * 1.5);
       this.calP = clamp(this.still / TUNE.calibHold, 0, 1);
       // while they stand still, learn how much the tracking of their legs jitters
       const d0 = legDiff(f, U), cs = this.cs;
-      if (!this.still || d0 == null) { cs.n = 0; cs.mean = 0; cs.m2 = 0; }
-      else { cs.n++; const e = d0 - cs.mean; cs.mean += e / cs.n; cs.m2 += e * (d0 - cs.mean); }
+      if (!this.still) { cs.n = 0; cs.mean = 0; cs.m2 = 0; }
+      else if (ok && d0 != null) { cs.n++; const e = d0 - cs.mean; cs.mean += e / cs.n; cs.m2 += e * (d0 - cs.mean); }
       if (this.still >= TUNE.calibHold) this.calibrate(f);
       return;
     }
+    this.calWhy = '';
     this.calP = 1;
 
     // Push: run in place. Each lift of a leg is a step; how fast they come is how hard the bug pushes.
@@ -273,10 +311,10 @@ class Player {
 class Tracker {
   constructor() {
     this.p = [new Player(0), new Player(1)]; this.n = 1; this.t = null; this.poses = []; this.vw = 0; this.vh = 0; this.frames = 0;
-    this.close = false; this.nearT = 0; this.farT = 0; this.apart = null;
+    this.close = false; this.nearT = 0; this.farT = 0; this.apart = null; this.sm = [new Smooth(), new Smooth()];
   }
   setPlayers(n) { if (n !== this.n) { this.n = n; this.reset(); } }
-  reset() { this.p[0].reset(); this.p[1].reset(); this.t = null; this.poses = []; this.close = false; this.nearT = 0; this.farT = 0; this.apart = null; }
+  reset() { this.p[0].reset(); this.p[1].reset(); this.t = null; this.poses = []; this.close = false; this.nearT = 0; this.farT = 0; this.apart = null; this.sm = [new Smooth(), new Smooth()]; }
   frame(result, t, vw, vh) {
     const dt = this.t == null ? 1 / 30 : clamp(t - this.t, 1 / 240, 0.25);
     this.t = t; this.vw = vw; this.vh = vh; this.frames++;
@@ -309,8 +347,12 @@ class Tracker {
       slots[s] = f;
     }
     for (let s = 0; s < 2; s++) {
-      const f = slots[s];
-      if (f) { f.slot = s; this.p[s].update(f, t, dt); } else this.p[s].miss(t, dt);
+      let f = slots[s];
+      if (!f) { this.p[s].miss(t, dt); continue; }
+      // the same body, smoothed: steadier to draw and to read
+      const g = feats(this.sm[s].run(f.lm, t, f.sw / vw, f.sw / vh), f.wl, vw, vh);
+      if (g) { const i = poses.indexOf(f); if (i >= 0) poses[i] = g; f = g; }
+      f.slot = s; this.p[s].update(f, t, dt);
     }
     this.spacing(dt);
   }
@@ -341,7 +383,8 @@ class Tracker {
   /* Someone measured and in view is holding both hands over their head. */
   handsUp(n) { for (let s = 0; s < (n || this.n); s++) { const p = this.p[s]; if (p.seen && p.cal && p.upT >= TUNE.upHold) return true; } return false; }
   anyHandsUp() { return this.p.some(p => p.seen && p.upT > 0.05); }
-  ready(n) { for (let s = 0; s < (n || this.n); s++) if (!this.p[s].cal || !this.p[s].seen) return false; return true; }
+  /* Everyone measured, in view, and with their legs in the picture: running in place needs them. */
+  ready(n) { for (let s = 0; s < (n || this.n); s++) if (!this.p[s].cal || !this.p[s].seen || !this.p[s].legsOk) return false; return true; }
 }
 
 const api = { TUNE, BONES, feats, legDiff, Player, Tracker };

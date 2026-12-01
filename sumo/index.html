@@ -174,7 +174,7 @@ kbd{font:inherit;font-weight:800;color:var(--paper);background:rgba(255,246,226,
   </div>
 </div>
 
-<script src="cam.js?v=3"></script>
+<script src="cam.js?v=4"></script>
 <script>
 (()=>{
 'use strict';
@@ -277,10 +277,13 @@ const LEVELS=[
   {shove:.34,brace:.14,retreat:.05,push:.95,wind:.24,think:1,grace:0.8,read:.5,counter:.7,jump:.08,lean:.65},
   {shove:.5,brace:.2,retreat:0,push:1,  wind:.16,think:.7,grace:0.3,read:.75,counter:.95,jump:.11,lean:.9}
 ];
+/* Against a body on camera the computer goes easier: a person needs a moment to start running and has to stop for breath. */
+const CAM_TUNE={start:1,ease:{push:0.9,grace:1.4,think:1.1,read:0.85}};
 class CPU{
-  constructor(i,level){this.i=i;this.level=level;this.t=0.25+rng()*0.3;this.plan='advance';this.wind=0;this.str=0.8;this.due=false;this.saw=false;}
+  constructor(i,level,ease){this.i=i;this.level=level;this.t=0.25+rng()*0.3;this.plan='advance';this.wind=0;this.str=0.8;this.due=false;this.saw=false;
+    const b=LEVELS[level];this.p=ease?Object.assign({},b,{push:b.push*ease.push,lean:b.lean*ease.push,grace:b.grace+ease.grace,think:b.think*ease.think,read:b.read*ease.read,counter:b.counter*ease.read}):b;}
   read(dt){
-    const me=Sim.bugs[this.i],op=Sim.bugs[1-this.i],p=LEVELS[this.level];
+    const me=Sim.bugs[this.i],op=Sim.bugs[1-this.i],p=this.p;
     const dir=Math.sign(op.x-me.x)||1,gap=Math.abs(op.x-me.x)-2*R;
     const out={drive:0,brace:false,shove:0,jump:0};
     if(me.air){this.wind=0;me.windAnim=0;out.drive=dir*0.6;return out;}   // in the air: drift toward the opponent
@@ -447,7 +450,8 @@ function startRound(){
   G.round++;Sim.reset();det.plank.length=0;det.junk.length=0;
   Sim.bugs[0].dropY=-7;Sim.bugs[1].dropY=-8.6;
   G.fallers=[];G.meteors=[];G.impact=-1;G.count=-1;G.phase='ready';G.pt=0;acc=0;pend[0]=pend[1]=0;pendJ[0]=pendJ[1]=0;
-  for(let i=0;i<2;i++){const c=G.ctrl[i];if(c.kind==='cpu')c.cpu=new CPU(i,G.attract?1:clamp(1+G.scores[1-i]-G.scores[i],0,2));}
+  const cam=!G.attract&&G.ctl==='cam';      // in a camera bout the computer gives a runner time to start and pushes a little softer
+  for(let i=0;i<2;i++){const c=G.ctrl[i];if(c.kind==='cpu')c.cpu=new CPU(i,G.attract?1:clamp((cam?CAM_TUNE.start:1)+G.scores[1-i]-G.scores[i],0,2),cam?CAM_TUNE.ease:null);}
   syncUI();
 }
 function startAttract(){G.attract=true;G.hold='';G.mode={players:0,team:false};G.scores=[0,0];G.round=0;moon.hits=[];setControllers();startRound();}
@@ -1138,7 +1142,7 @@ describeMoves();resize();startAttract();
 requestAnimationFrame(ts=>{last=ts;requestAnimationFrame(frame);});
 
 /* hooks for automated checks */
-window.__sumo={G,Sim,FX,moon,view,update,render,startMatch,beginMatch,openSetup,startAttract,toMenu,CAM,holdWhy,versus,consts:{R,L0,LMIN,REACH,SHOVE_J,WIN_ROUNDS,STEP,STOMP_RANGE,JUMP_CD},
+window.__sumo={G,Sim,FX,moon,view,update,render,startMatch,beginMatch,openSetup,startAttract,toMenu,CAM,holdWhy,versus,CAM_TUNE,consts:{R,L0,LMIN,REACH,SHOVE_J,WIN_ROUNDS,STEP,STOMP_RANGE,JUMP_CD},
   seed(n){rng=mulberry32(n>>>0);},
   ff(sec,dt){dt=dt||1/60;const n=Math.round(sec/dt);for(let i=0;i<n;i++)update(dt);}};
 })();

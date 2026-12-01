@@ -244,6 +244,8 @@
   .badge.play::before { content: "▶ "; }
   .badge.byo { color: var(--amber); margin-left: 6px; }
   .badge.byo::before { content: "◆ "; }
+  .badge.cam { color: var(--amber); margin-left: 6px; }
+  .badge.cam::before { content: "◉ "; }
   .card .meta { display: block; color: var(--green-dim); opacity: .75; font-size: 11px; letter-spacing: 0.06em; margin: -6px 0 10px; }
 
   .status { color: var(--green-dim); opacity: .8; font-size: 12.5px; margin-top: 2px; }
@@ -456,6 +458,15 @@
           buzzes and counts, with a scoreboard per cat.</p>
         <span class="badge play">playable</span>
       </a>
+      <a class="card wide" href="/sumo/" rel="noopener">
+        <h3>sumo</h3>
+        <span class="meta">motion game · camera or keys · 1–2 players, or two as a team</span>
+        <p>Junk Pile Sumo. Two space bugs on a pile of junk floating in orbit; whoever stays on wins. Stand back
+          from the camera and play with your whole body: run in place to push, clap to bump, squat to brace, jump
+          to bounce. Every move happens on your own spot, so kids can play side by side. The camera picture never
+          leaves your browser.</p>
+        <span class="badge play">playable</span><span class="badge cam">camera</span>
+      </a>
     </div>
   </section>
 
@@ -476,6 +487,7 @@
     <p class="row">cobalt→ <a href="/cobalt/">termit.dev/cobalt</a></p>
     <p class="row">rome&nbsp;&nbsp;&nbsp;→ <a href="https://imperium-maris.com/">imperium-maris.com</a></p>
     <p class="row">f2ce&nbsp;&nbsp;&nbsp;→ <a href="/f2ce/">termit.dev/f2ce</a></p>
+    <p class="row">sumo&nbsp;&nbsp;&nbsp;→ <a href="/sumo/">termit.dev/sumo</a></p>
     <p class="row">graphs→ <a href="/graphs/">termit.dev/graphs</a></p>
     <p class="row">dp&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/dp/">termit.dev/dp</a></p>
     <p class="row">np&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ <a href="/np/">termit.dev/np</a></p>
@@ -688,6 +700,7 @@ const COMMANDS = {
     addLine('  <span class="bright">pounce</span>      hand the tablet to a cat');
     addLine('  <span class="bright">steppe</span>      pikes, muskets and windmills');
     addLine('  <span class="bright">cobalt</span>      base building after the bombs');
+    addLine('  <span class="bright">sumo</span>        bump bugs off a junk pile with your whole body');
     addLine('  <span class="bright">rome</span>        legions, galleys and the testudo');
     addLine('  <span class="bright">fallout</span>     fallout 2 in a tab, bring your own files');
     addLine('  <span class="bright">arcade</span>      everything you can play here');
@@ -700,7 +713,7 @@ const COMMANDS = {
     addLine('  <span class="dim">…and a few that aren\u2019t listed. rabbit holes exist.</span>');
   },
   ls() {
-    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">dp/</span>  <span class="bright">np/</span>  <span class="bright">batching/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>');
+    addLine('<span class="bright">probe/</span>  <span class="bright">trace/</span>  <span class="bright">wire/</span>  <span class="bright">handshake/</span>  <span class="bright">graphs/</span>  <span class="bright">dp/</span>  <span class="bright">np/</span>  <span class="bright">batching/</span>  <span class="bright">pnw/</span>  <span class="bright">diagram/</span>  <span class="bright">itinerary/</span>  <span class="bright">lists/</span>  <span class="bright">steppe/</span>  <span class="bright">cobalt/</span>  <span class="bright">imperium/</span>  <span class="bright">f2ce/</span>  <span class="bright">colony/</span>  <span class="bright">pounce/</span>  <span class="bright">sumo/</span>');
   },
   chart() {
     addLine('→ <a href="https://chart.termit.dev" rel="noopener">https://chart.termit.dev</a> <span class="dim">// sankey diagram studio</span>');
@@ -793,6 +806,12 @@ const COMMANDS = {
     addLine('  <a href="/f2ce/">f2ce</a>     <span class="dim">fallout 2, your own game files</span>');
     addLine('  <a href="/colony/">colony</a>   <span class="dim">program the termites</span>');
     addLine('  <a href="/pounce/">pounce</a>   <span class="dim">for cats only</span>');
+    addLine('  <a href="/sumo/">sumo</a>     <span class="dim">run, clap, squat, jump · uses the camera</span>');
+  },
+  async sumo() {
+    await typeLine('<span class="dim">stacking the junk…</span>', 22);
+    addLine('→ <a href="/sumo/">termit.dev/sumo</a> <span class="dim">// run in place, nobody gets pushed</span>');
+    setTimeout(() => { location.href = '/sumo/'; }, 1200);
   },
   async steppe() {
     await typeLine('<span class="dim">raising the banners…</span>', 22);
@@ -878,6 +897,7 @@ const ALIASES = { 'll': 'ls', 'ls projects': 'ls', 'open chart': 'chart', 'diagr
                   'handshake': 'tls', 'ssl': 'tls', 'https': 'tls', 'rsa': 'tls', 'openssl': 'tls',
                   'transit': 'pnw', 'sound': 'pnw', 'link': 'pnw', 'ferry': 'pnw', 'wsf': 'pnw',
                   'cat': 'pounce', 'cats': 'pounce', 'meow': 'pounce',
+                  'junk': 'sumo', 'bump': 'sumo', 'junk pile sumo': 'sumo', './sumo': 'sumo',
                   'todo': 'lists', 'checklist': 'lists', 'list': 'lists', 'shopping': 'lists',
                   'itinerary': 'trip', 'travel': 'trip', 'plan': 'trip',
                   'games': 'arcade', 'ls games': 'arcade', 'insert coin': 'arcade',

@@ -2,7 +2,9 @@
    Body tracking (MediaPipe Pose Landmarker, Apache 2.0) runs on this device.
    No camera picture leaves the browser.
    Every move is made on the player's own spot and aimed at nobody: run in place to push,
-   clap to bump, squat to brace, jump to bounce. Two players who come close together pause the game. */
+   clap to bump, squat to brace, jump to bounce. Each bug's power has a move of its own: hold a squat (stone),
+   jump and run on (charge), arms up and then down (web), flap the elbows (flutter); and waving the arms over
+   the head climbs back from the edge. Two players who come close together pause the game. */
 (function (root) {
 'use strict';
 
@@ -41,6 +43,17 @@ const TUNE = {
   clapWait: 0.06,          // wait this long before calling it, so the start of a jump or a squat can cancel it
   moveQuiet: 1.5,          // hips rising faster than this (U/s) are a jump on its way
   upHold: 0.5,             // hands over the head this long = start
+  stoneHold: 0.7,          // termite: a squat held this long turns the bug to stone
+  chargeWin: 1.5,          // beetle: a jump, and then two steps within this many seconds of it
+  chargeSteps: 2,
+  webUp: 0.12,             // spider: both hands over the head, feet on the floor, for this long...
+  webDown: 0.4,            // ...and both brought down past the shoulders within this many seconds
+  webLow: 0.3,             //    (U below the shoulders)
+  flapHigh: 0.4,           // butterfly: both elbows up within this of the shoulders (U)...
+  flapLow: 0.6,            // ...and down past this again is one flap
+  flapCount: 3, flapWin: 1.8,
+  waveSwing: 0.5,          // a raised hand that turns back after moving this far (U) is one stroke of a wave
+  powerWin: 0.6,           // a power move counts for this long: a bug still landing from a jump can use it
   closeOn: 1.7,            // two players: hips nearer than this many shoulder widths are too close...
   closeOff: 2.1,           // ...and this far apart is fine again
   closeHold: 0.2,          // too close for this long pauses the game
@@ -95,9 +108,9 @@ function feats(lm, wl, vw, vh) {
   const lh = P(23), rh = P(24), hipOk = Math.min(lh.v, rh.v) >= TUNE.hipVis;
   const lk = P(25), rk = P(26), kneesOk = Math.min(lk.v, rk.v) >= TUNE.kneeVis;
   const la = P(27), ra = P(28), feetOk = Math.min(la.v, ra.v) >= TUNE.ankleVis;
-  const lw = P(15), rw = P(16), nose = P(0);
+  const lw = P(15), rw = P(16), le = P(13), re = P(14), nose = P(0);
   const f = {
-    sh: mid(ls, rs), sw, hip: hipOk ? mid(lh, rh) : null, hipOk, lk, rk, kneesOk, la, ra, feetOk, nose, lw, rw,
+    sh: mid(ls, rs), ls, rs, sw, hip: hipOk ? mid(lh, rh) : null, hipOk, lk, rk, kneesOk, la, ra, feetOk, nose, lw, rw, le, re,
     wristVis: Math.min(lw.v, rw.v), wz: null, lm, wl, vw, vh
   };
   f.x = hipOk ? f.hip.x : f.sh.x;
@@ -130,7 +143,9 @@ class Player {
     this.leg0 = 0; this.legVar = 0.0036; this.cs = { n: 0, mean: 0, m2: 0 }; this.legUp = 0; this.stepCand = 0; this.stepCandT = 0; this.steps = []; this.lastStep = -9;
     this.gaps = []; this.clapArmed = true; this.pend = null;
     this.upT = 0; this.upP = 0; this.calP = 0; this.calWhy = ''; this.legsOk = false;
-    this.events = []; this.lit = { clap: -9, jump: -9, step: -9 }; this.t = 0;
+    this.events = []; this.lit = { clap: -9, jump: -9, step: -9, charge: -9, web: -9, flutter: -9, wave: -9 }; this.t = 0;
+    this.braceT = 0; this.pw = { charge: -9, web: -9, flutter: -9 }; this.chargeUsed = -9;
+    this.upHeld = 0; this.upAt = -9; this.upSpoilt = false; this.flapUp = false; this.flaps = []; this.wv = [null, null]; this.waves = 0;
   }
   emit(type, power) {
     this.events.push({ type, power: power || 1, t: this.t });
@@ -147,7 +162,66 @@ class Player {
     this.leg0 = clamp(cs.n >= 8 ? cs.mean : d == null ? 0 : d, -0.15, 0.15);
     if (cs.n >= 8) this.legVar = clamp(cs.m2 / (cs.n - 1), 0.0016, 0.04);
     this.brace = false; this.air = false; this.drive = 0; this.steps.length = 0; this.legUp = 0;
-    this.gaps.length = 0; this.clapArmed = true; this.pend = null;
+    this.gaps.length = 0; this.clapArmed = true; this.pend = null; this.calm();
+  }
+  /* Forget power moves begun or made: before a round, and whenever the game is not reading them. */
+  calm() {
+    this.braceT = 0; this.pw.charge = this.pw.web = this.pw.flutter = -9; this.chargeUsed = this.lit.jump;
+    this.upHeld = 0; this.upAt = -9; this.upSpoilt = false; this.flapUp = false; this.flaps.length = 0; this.wv[0] = this.wv[1] = null; this.waves = 0;
+  }
+  /* The power moves and the wave, from this frame's body. All of them are made on the player's own spot. */
+  powers(f, t, dt, U) {
+    // termite: a squat held (the game reads it while it lasts)
+    this.braceT = this.brace ? this.braceT + dt : 0;
+    // beetle: a jump, then running on
+    const jt = this.lit.jump;
+    if (jt > this.chargeUsed && !this.air && t - jt <= TUNE.chargeWin) {
+      let n = 0; for (const s of this.steps) if (s > jt) n++;
+      if (n >= TUNE.chargeSteps) { this.chargeUsed = jt; this.pw.charge = this.lit.charge = t; }
+    }
+    // spider: both hands up over the head, then both brought down
+    const handsOk = f.wristVis > TUNE.wristVis, over = this.overhead(f, U);
+    // (hands that were up through a jump do not count: a jump often swings the arms up)
+    if (over) { if (this.air) this.upSpoilt = true; this.upHeld += dt; if (!this.upSpoilt && this.upHeld >= TUNE.webUp) this.upAt = t; }
+    else { this.upHeld = 0; this.upSpoilt = false; }
+    if (handsOk && this.upAt > 0 && f.lw.y > f.sh.y + TUNE.webLow * U && f.rw.y > f.sh.y + TUNE.webLow * U) {
+      if (t - this.upAt <= TUNE.webDown) this.pw.web = this.lit.web = t;
+      this.upAt = -9;
+    }
+    // butterfly: both elbows flapped up to the shoulders and down again, the hands below the head
+    if (Math.min(f.le.v, f.re.v) > 0.4 && f.ls.v > 0.4 && f.rs.v > 0.4) {
+      const hl = (f.le.y - f.ls.y) / U, hr = (f.re.y - f.rs.y) / U;   // each elbow's drop below its shoulder
+      const fl = this.flaps;
+      if (!this.flapUp && Math.max(hl, hr) < TUNE.flapHigh && !(handsOk && (f.lw.y < f.nose.y || f.rw.y < f.nose.y))) {
+        this.flapUp = true; fl.push(t);
+        while (fl.length && fl[0] < t - TUNE.flapWin) fl.shift();
+        if (fl.length >= TUNE.flapCount) { this.pw.flutter = this.lit.flutter = t; fl.length = 0; }
+      } else if (this.flapUp && Math.min(hl, hr) > TUNE.flapLow) this.flapUp = false;
+    }
+    // the wave: a raised hand swung one way and back is a stroke, side to side or up and down
+    for (let k = 0; k < 2; k++) {
+      const w = k ? f.rw : f.lw;
+      if (w.v < TUNE.wristVis || w.y > f.sh.y) { this.wv[k] = null; continue; }
+      let q = this.wv[k];
+      if (!q) { this.wv[k] = { x: w.x, y: w.y, dx: 0, dy: 0 }; continue; }
+      const sw = TUNE.waveSwing * U;
+      for (const a of ['x', 'y']) {
+        const d = a === 'x' ? 'dx' : 'dy', v = w[a];
+        if (!q[d]) { if (Math.abs(v - q[a]) >= sw) { q[d] = Math.sign(v - q[a]); q[a] = v; } }
+        else if ((v - q[a]) * q[d] > 0) q[a] = v;                                  // still going the same way: the far end moves on
+        else if (Math.abs(v - q[a]) >= sw) { q[d] = -q[d]; q[a] = v; this.waves++; this.lit.wave = t; }   // turned back: a stroke
+      }
+    }
+  }
+  /* How far along each power move is, 0..1, for the lights under the player's plate. */
+  progress() {
+    const t = this.t, jt = this.lit.jump;
+    let n = 0; if (jt > this.chargeUsed && t - jt <= TUNE.chargeWin) { n = 0.34; for (const s of this.steps) if (s > jt) n += 0.33; }
+    let fl = 0; for (const x of this.flaps) if (x >= t - TUNE.flapWin) fl++;
+    return {
+      stone: this.brace ? clamp(this.braceT / TUNE.stoneHold, 0, 1) : 0, charge: Math.min(n, 1),
+      web: this.upAt > 0 && t - this.upAt <= TUNE.webDown ? 0.5 : this.upHeld > 0 ? 0.3 : 0, flutter: fl / TUNE.flapCount
+    };
   }
   overhead(f, U) { return f.wristVis > 0.4 && f.nose.v > 0.4 && f.lw.y < f.nose.y - 0.15 * U && f.rw.y < f.nose.y - 0.15 * U; }
   hands(f, dt, U) {
@@ -280,6 +354,8 @@ class Player {
       }
     }
 
+    this.powers(f, t, dt, U);
+
     // Follow slow changes of stance while standing still and upright
     if (!this.air && !this.brace && this.quietT > 0.6 && f.hipOk) {
       const r = Math.min(1, dt * 0.5);
@@ -301,7 +377,7 @@ class Player {
     this.t = t; this.lost += dt;
     if (this.lost > TUNE.lostAfter && this.seen) {
       this.seen = false; this.drive = 0; this.brace = false; this.steps.length = 0; this.legUp = 0;
-      this.gaps.length = 0; this.clapArmed = true; this.pend = null; this.upT = 0; this.upP = 0; this.still = 0;
+      this.gaps.length = 0; this.clapArmed = true; this.pend = null; this.upT = 0; this.upP = 0; this.still = 0; this.calm();
     }
     if (this.lost > 1) this.air = false;
   }
@@ -370,16 +446,21 @@ class Tracker {
     if (near) { this.nearT += dt; this.farT = 0; if (this.nearT >= TUNE.closeHold) this.close = true; }
     else { this.farT += dt; this.nearT = 0; if (this.farT >= TUNE.apartHold) this.close = false; }
   }
-  /* What the game reads for one player this frame: a push of 0..1, and claps and jumps taken once. */
+  /* What the game reads for one player this frame: a push of 0..1, claps and jumps taken once, the power moves
+     (the squat held while it lasts; the others for a moment after they are made) and the strokes of a wave since last time. */
   input(s) {
     const p = this.p[s];
     let shove = 0, jump = 0;
     for (const e of p.events) { if (e.type === 'clap') shove = Math.max(shove, e.power); else if (e.type === 'jump') jump = 1; }
     p.events.length = 0;
-    const live = p.seen && !!p.cal;
-    return { drive: live ? p.drive : 0, brace: live ? p.brace : false, shove, jump };
+    const live = p.seen && !!p.cal, wave = live ? p.waves : 0, on = k => live && p.t - p.pw[k] <= TUNE.powerWin;
+    p.waves = 0;
+    return {
+      drive: live ? p.drive : 0, brace: live ? p.brace : false, shove, jump,
+      stone: live && p.brace && p.braceT >= TUNE.stoneHold, charge: on('charge'), web: on('web'), flutter: on('flutter'), wave
+    };
   }
-  discardMoves() { for (const p of this.p) p.events.length = 0; }
+  discardMoves() { for (const p of this.p) { p.events.length = 0; p.calm(); } }
   /* Someone measured and in view is holding both hands over their head. */
   handsUp(n) { for (let s = 0; s < (n || this.n); s++) { const p = this.p[s]; if (p.seen && p.cal && p.upT >= TUNE.upHold) return true; } return false; }
   anyHandsUp() { return this.p.some(p => p.seen && p.upT > 0.05); }

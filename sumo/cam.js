@@ -483,7 +483,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   const Cam = {
     tracker: new Tracker(), state: 'off', err: '', detail: '', stream: null, video: null, lm: null,
     delegate: '', ms: 0, frames: 0, lastT: -1, lastRun: 0, errs: 0, devices: [], devIdx: 0, gen: 0, wake: null, onState: null,
-    triedCpu: false, gpuMs: 0, cpuCheck: 0, switching: false,
+    triedCpu: false, gpuMs: 0, cpuCheck: 0, switching: false, since: 0, trackErr: '', trackErrN: 0, stuckAt: 0, timeMode: false, loads: 0,
     files: FILES,
     supported() {
       if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
@@ -493,7 +493,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       } catch (e) { /* no policy API: let the browser decide */ }
       return true;
     },
-    notify() { try { this.onState && this.onState(this.state); } catch (e) { /* ignore */ } },
+    notify() { this.since = performance.now(); try { this.onState && this.onState(this.state); } catch (e) { /* ignore */ } },
     async start(n) {
       this.tracker.setPlayers(n);
       if (this.state === 'on' || this.state === 'asking' || this.state === 'loading') { this.tracker.reset(); return; }
@@ -502,7 +502,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       try { await this.open(); } catch (e) { if (gen === this.gen) this.fail(e); return; }
       if (gen !== this.gen) { this.release(); return; }
       this.state = 'loading'; this.notify();
-      try { await this.load('GPU'); } catch (e) {
+      // a graphics path that never finishes setting up is given up on, and the CPU tried
+      try { await Promise.race([this.load('GPU'), new Promise((ok, no) => setTimeout(() => no(new Error('the GPU tracker took too long')), 25000))]); } catch (e) {
         try { await this.load('CPU'); } catch (e2) {
           if (gen !== this.gen) return;
           this.state = 'error'; this.err = 'tracker'; this.detail = String((e2 && e2.message) || e2); this.notify(); return;
@@ -532,11 +533,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     },
     async load(delegate) {
       if (this.lm && this.delegate === delegate) return;
+      const mine = ++this.loads;
       const vision = await import(FILES.bundle);
       const lm = await vision.PoseLandmarker.createFromOptions(
         { wasmLoaderPath: FILES.loader, wasmBinaryPath: FILES.wasm },
         { baseOptions: { modelAssetPath: FILES.model, delegate }, runningMode: 'VIDEO', numPoses: 2,
           minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5, outputSegmentationMasks: false });
+      if (mine !== this.loads) { try { lm.close(); } catch (e) { /* ignore */ } return; }   // a later load has taken over
       const old = this.lm; this.lm = lm; this.delegate = delegate;
       if (old) try { old.close(); } catch (e) { /* ignore */ }
     },
@@ -544,9 +547,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     poll() {
       if (this.state !== 'on' || !this.lm) return;
       const v = this.video;
-      if (v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastT) return;
-      // a slow device tracks less often, so the game keeps drawing between camera frames
+      if (v.readyState < 2 || !v.videoWidth) return;
       const now = performance.now();
+      // A new picture is told by the video's clock. A browser whose clock stands still on a live camera
+      // is tracked on a timer instead, about 20 times a second.
+      if (v.currentTime === this.lastT) {
+        if (!this.timeMode) {
+          if (!this.stuckAt) this.stuckAt = now;
+          if (now - this.stuckAt < 1500) return;
+          if (v.paused) { try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* ignore */ } }
+          this.timeMode = true;
+        }
+        if (now - this.lastRun < 50) return;
+      } else this.stuckAt = 0;
+      // a slow device tracks less often, so the game keeps drawing between camera frames
       if (this.ms > 25 && now - this.lastRun < Math.min(250, this.ms * 1.3)) return;
       this.lastRun = now;
       this.lastT = v.currentTime;
@@ -568,9 +582,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const t1 = performance.now();
       this.ms = this.ms ? this.ms * 0.9 + (t1 - t0) * 0.1 : t1 - t0;
       this.frames++;
-      this.tracker.frame(res, t1 / 1000, v.videoWidth, v.videoHeight);
+      try { this.tracker.frame(res, t1 / 1000, v.videoWidth, v.videoHeight); }
+      catch (e) { this.trackErrN++; if (!this.trackErr) { this.trackErr = String((e && e.message) || e).slice(0, 120); try { console.error(e); } catch (_) { /* ignore */ } } }
       // graphics that are only emulated make the GPU path slow: try the CPU once and keep the faster
-      if (this.delegate === 'GPU' && !this.triedCpu && this.frames > 15 && this.ms > 90 && !this.switching) {
+      if (this.delegate === 'GPU' && !this.triedCpu && this.frames > (this.ms > 200 ? 4 : 15) && this.ms > 90 && !this.switching) {
         this.triedCpu = true; this.gpuMs = this.ms; this.switching = true;
         const gen = this.gen;
         this.load('CPU').then(() => { if (gen === this.gen) { this.ms = 0; this.cpuCheck = this.frames + 15; } })

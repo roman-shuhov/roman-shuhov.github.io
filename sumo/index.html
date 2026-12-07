@@ -198,7 +198,7 @@ kbd{font:inherit;font-weight:800;color:var(--paper);background:rgba(255,246,226,
   </div>
 </div>
 
-<script src="cam.js?v=5"></script>
+<script src="cam.js?v=6"></script>
 <script>
 (()=>{
 'use strict';
@@ -676,8 +676,9 @@ function toMenu(){G.setup=false;if(CAM)CAM.stop();startAttract();syncUI();try{$(
 function camText(){
   if(!CAM)return'';
   const st=CAM.state,n=G.want.players,team=G.want.team,tr=CAM.tracker;
-  if(st==='asking')return'Allow the camera when your browser asks.';
-  if(st==='loading')return'Loading the body tracker. The first time takes a few seconds.';
+  const wait=(performance.now()-(CAM.since||0))/1000;
+  if(st==='asking')return'Allow the camera when your browser asks.'+(wait>8?' No question showing? Look for a camera sign in the address bar, or open termit.dev/sumo straight in Chrome, Edge or Safari, not inside another app.':'');
+  if(st==='loading')return'Loading the body tracker. The first time takes a few seconds.'+(wait>20?' Still loading: a slow connection can take a minute.':'');
   if(st==='error')return({blocked:'Camera access is blocked. Allow the camera for this site in your browser settings, then press Back and start again.',
     nocamera:'No camera found. Connect one, or play with keys or touch.',busy:'Another app is using the camera. Close it, then press Back and start again.',
     tracker:'The body tracker did not load. Check the connection, then press Back and start again.'})[CAM.err]||'The camera did not start. Press Back and start again, or play with keys or touch.';
@@ -693,15 +694,15 @@ function camText(){
   let tip='';
   for(let s=0;s<n;s++)if(tr.p[s].floor==null){tip=' Step back so your feet show, or jumps will be hard to read.';break;}
   if(n===2&&H>W)tip+=' For two players, turn the phone sideways.';
-  return(n===2?(team?'Both ready, both on the termite. Either of you: raise both hands over your head to start.'
+  return(n===2?(team?'Both ready, both on the '+G.want.kinds[0]+'. Either of you: raise both hands over your head to start.'
     :'Both ready. Keep to your own side: if you get close, the game pauses. Either of you: raise both hands over your head to start.')
     :'Ready. Raise both hands over your head to start.')+tip;
 }
 function camStatus(){
   if(!G.setup||!CAM)return;
   const m=camText();if(m!==G.camMsg){G.camMsg=m;$('camMsg').textContent=m;}
-  const err=CAM.state==='error';
-  $('camKeys').hidden=!err;$('camGo').hidden=err;
+  const err=CAM.state==='error',slow=(CAM.state==='asking'||CAM.state==='loading')&&performance.now()-(CAM.since||0)>10000;
+  $('camKeys').hidden=!(err||slow);$('camGo').hidden=err;
   $('camNext').hidden=!(CAM.state==='on'&&CAM.devices.length>1);
 }
 
@@ -1488,7 +1489,25 @@ for(const el of document.querySelectorAll('input[name="bug0"],input[name="bug1"]
 
 /* ---------- start ---------- */
 let last=0;
-function frame(ts){const dt=Math.min(0.05,Math.max(0.001,(ts-last)/1000));last=ts;if(CAM)CAM.poll();update(dt);render();requestAnimationFrame(frame);}
+/* One animation frame. A part that throws is noted on screen and skipped, so the game and the camera picture never freeze. */
+const FAULT={n:0,first:''},DEBUG=/[?&#]debug\b/.test(location.href);
+function guard(where,f){try{f();}catch(e){FAULT.n++;if(!FAULT.first){FAULT.first=where+': '+String((e&&e.message)||e).slice(0,120);try{console.error(e);}catch(_){}}
+  if(where==='drawing'&&typeof ctx.reset==='function')ctx.reset();}}
+function frame(ts){requestAnimationFrame(frame);const dt=Math.min(0.05,Math.max(0.001,(ts-last)/1000));last=ts;
+  if(CAM)guard('camera',()=>CAM.poll());guard('game',()=>update(dt));guard('drawing',render);guard('note',drawNote);}
+/* A small line at the bottom: what went wrong, if anything did (a photo of it helps), and with ?debug how the tracker is doing. */
+function drawNote(){
+  const C=CAM,lines=[];
+  if(FAULT.first)lines.push('Something went wrong ('+FAULT.n+'x): '+FAULT.first);
+  if(C&&C.trackErr)lines.push('Tracker ('+C.trackErrN+'x): '+C.trackErr);
+  if(DEBUG&&C)lines.push('camera '+C.state+(C.err?' '+C.err:'')+' · '+(C.delegate||'-')+' '+Math.round(C.ms)+' ms · frames '+C.frames+(C.timeMode?' · timed':'')
+    +' · seen '+C.tracker.p.map(p=>(p.seen?'Y':'n')+(p.cal?'c':'-')+(p.legsOk?'l':'-')).join(' ')+' · fault '+FAULT.n);
+  if(!lines.length)return;
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.font="600 12px 'Nunito','Trebuchet MS',system-ui,sans-serif";ctx.textAlign='left';ctx.textBaseline='bottom';
+  let y=H-6;
+  for(const l of lines){const w=Math.min(W-12,ctx.measureText(l).width+12);ctx.fillStyle='rgba(6,7,24,.82)';ctx.fillRect(6,y-17,w,17);ctx.fillStyle='#ffd27a';ctx.fillText(l,12,y-2,W-24);y-=19;}
+  ctx.restore();
+}
 addEventListener('resize',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe($('stage'));
 try{if(document.fonts&&document.fonts.load)document.fonts.load("20px 'Lilita One'");}catch(e){}
